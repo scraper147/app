@@ -1,5 +1,11 @@
-/* caisse · admin · v22 — code commun à tous les amis */
+/* caisse · admin · v23 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
+/* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
+// Copyright (c) 2009 Kazuhiko Arase
+// Licensed under the MIT license:
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(t,r){var e=n("友");if(2!=e.length||38726!=(e[0]<<8|e[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+
+;
 
 /* ================= Mode démo : serveur local à la place de GitHub =================
    Les appels à l'API GitHub (api.github.com) et la lecture de catalogue.json sont servis par un petit
@@ -179,7 +185,7 @@ if (CLIENT.donnees === 'github') { if (document.body) setTimeout(caisseUnlockScr
   window.fetch = function (input, opts) {
     var url = String(input && input.url ? input.url : input);
     if (url.indexOf('https://api.github.com') === 0) return CLIENT.donnees === 'github' ? ghReal(url.slice(22), opts || {}) : api(url.slice(22), opts || {});
-    var mf = /^(?:\.\/)?(catalogue|config|theme|photos)\.json(\?|$)/.exec(url);
+    var mf = /^(?:\.\/)?(catalogue|config|theme|photos|offres)\.json(\?|$)/.exec(url);
     if (mf && CLIENT.donnees === 'github') {
       var vr = mf[1] === 'catalogue' && APP_ID === 'soiree' ? 'demo/soiree' : DEMO_CAT_REPO;
       return ghReal('/repos/' + vr + '/contents/' + mf[1] + '.json', { headers: { Accept: 'application/vnd.github.raw' } });
@@ -233,6 +239,9 @@ function demoSeed() {
       produits: k.produits.map(function (p, j) { return { id: p[0], libelle: p[1], prix: p[2], ordre: j + 1, actif: true }; }) }; }) };
   var db = {};
   demoPut(db, DEMO_CAT_REPO, 'catalogue.json', JSON.stringify(cat, null, 1) + '\n');
+  /* Offre d'exemple (visible si la fonctionnalité « Offres » est active) : 1 gobelet offert par vente au stand principal, 20 au total */
+  demoPut(db, DEMO_CAT_REPO, 'offres.json', JSON.stringify({ format: 'agri-garden-caisse/offres', formatVersion: 1, version: 1, majLe: demoIso(start) + 'T09:00:00.000Z', majPar: 'admin',
+    offres: [{ id: 'offre-gobelet', libelle: 'Gobelet offert', produitId: 'gobelet', pdv: { id: 'pdv1', nom: 'Stand principal' }, quantite: 20, maxParVente: 1, du: '', au: '', actif: true, prixNormal: 1, creeLe: demoIso(start) + 'T09:00:00.000Z' }] }, null, 1) + '\n');
   var PROD = [], LIV = { id: 'livraison', libelle: 'Livraison', prix: 10, cat: 'Services' }; CATS.forEach(function (k) { if (k.id !== 'services') k.produits.forEach(function (p) { PROD.push({ id: p[0], libelle: p[1], prix: p[2], cat: k.nom }); }); });
   /* Stock : livraison au début, un transfert entre stands */
   var arts = {}; PROD.forEach(function (p) { arts[p.id] = { libelle: p.libelle, categorie: p.cat }; });
@@ -284,7 +293,7 @@ function demoSeed() {
       var file = { format: 'agri-garden-caisse/ventes', formatVersion: 1, date: day, pointDeVente: { id: pl.id, nom: pl.nom }, catalogueVersion: 1,
         miseAJour: day + 'T' + String(last).padStart(2, '0') + ':30:00', nombreVentes: valid.length, nombreAnnulations: ventes.length - valid.length,
         totalJournee: r2(cash + banc + nonPaye), totalCash: r2(cash), totalBancontact: r2(banc), totalNonPaye: nonPaye, nombreAFacturer: valid.filter(function (v) { return v.facture; }).length, ouverturesTiroir: tir, nombreOuverturesSansVente: 1, caisse: null, ventes: ventes };
-      demoPut(db, DEMO_SALES_REPO, 'sapin/' + day + '_' + pl.id + '_' + pl.nom.toLowerCase().replace(/\s+/g, '-') + '_demo.json', JSON.stringify(file, null, 1) + '\n');
+      demoPut(db, DEMO_SALES_REPO, 'sapin/ventes/' + day + '_' + pl.id + '_' + pl.nom.toLowerCase().replace(/\s+/g, '-') + '_demo.json', JSON.stringify(file, null, 1) + '\n');
       /* fichier de caisse : fond, retrait, et comptage la veille */
       var fond = 150, ent = {
         f1: { type: 'fond', montant: fond, detail: null, horodatage: day + 'T09:45:00', source: 'admin' },
@@ -310,7 +319,7 @@ function demoSeed() {
   }
   cmdAdd(1, 'Lambert Julie', '0472 10 20 30', 'livraison', 'Rue de la Gare 8, 1300 Wavre', 1, [['tshirt', 4], ['casquette', 2]], 0, 'a-preparer', 'Sonner deux fois');
   cmdAdd(2, 'Club de foot Les Aigles', '0478 55 66 77', 'retrait', 'pdv1', 0, [['biere', 48], ['soft', 24], ['chips', 30]], 100, 'prete');
-  cmdAdd(3, 'Renard Thomas', '0499 01 02 03', 'livraison', 'Place communale 2, 5190 Spy', 2, [['gobelet', 50], ['vin', 12]], 98, 'a-preparer');
+  cmdAdd(3, 'Renard Thomas', '0499 01 02 03', 'livraison', 'Place communale 2, 5000 Namur', 2, [['gobelet', 50], ['vin', 12]], 98, 'a-preparer');
   cmdAdd(4, 'Mercier Anne', '0470 44 33 22', 'retrait', 'pdv2', -1, [['gaufre', 10]], 35, 'livree');
   demoPut(db, DEMO_SALES_REPO, 'sapin/commandes/' + yr + '.json', JSON.stringify(cmd, null, 1) + '\n');
   /* Soirée à tickets : catalogue et liste de préventes pour ce soir */
@@ -349,7 +358,8 @@ var FEATURES = [
     { id: 'remiseLigne', nom: 'Remise sur une ligne', desc: 'En % ou en € sur un article du panier.' },
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
-    { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' } ] },
+    { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
+    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Onglet Offres de l’Admin (Gestion d’événement) : un article offert sur un stand, un nombre au total et par vente, des dates. La caisse ajoute une ligne offerte à 0 € tant qu’il en reste.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
@@ -538,7 +548,7 @@ function themeGet() {
       logo: tk.logo || '', logoTaille: ['aucun', 'petit', 'grand'].indexOf(tk.logoTaille) >= 0 ? tk.logoTaille : 'moyen', entete: tk.entete === 'gauche' ? 'gauche' : 'centre', nomGrand: !!tk.nomGrand,
       separateur: ['-', '.', '=', '*', '~'].indexOf(tk.separateur) >= 0 ? tk.separateur : '-', papier: tk.papier === '58' ? '58' : '80',
       afficher: { numero: af.numero !== false, date: af.date !== false, pdv: af.pdv !== false, nbArticles: af.nbArticles !== false, paiement: af.paiement !== false, rendu: af.rendu !== false },
-      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '' } };
+      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', message: tk.message || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '' } };
 }
 /* Message saisonnier : dates JJ/MM (ou MM-JJ), période qui peut passer le 31/12 */
 /* Couleurs de la Caisse Soirée (valeurs effectives) : par défaut Entrées = couleur principale éclaircie, Tickets vert, Boissons ambre */
@@ -607,7 +617,8 @@ function themeApply() {
     if (t.barre) css += 'html:root:not([data-theme="dark"]) .header{background:' + t.barre + ';color:' + thInk(t.barre) + '}html:root:not([data-theme="dark"]) .header .sub,html:root:not([data-theme="dark"]) .header small{color:' + thInk(t.barre) + ';opacity:.8}';
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
-    css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
+    /* tuiles compactes (v23, Caisse v45) : hauteur minimale au lieu de fixe, pour que la photo, le restant et l'offre ne soient pas coupés */
+    css += '.prod{position:relative;overflow:hidden;height:auto;min-height:96px}.prod.ph{min-height:164px;padding-top:0}.prod .pph{width:calc(100% + 26px);margin:0 -13px 6px;height:72px;object-fit:cover;display:block}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
   } else if (APP_ID === 'admin') {
     css += 'html:root:not([data-theme="dark"]){' + (t.fond ? '--bg:' + t.fond + ';' : '') + (t.tuile ? '--surface:' + t.tuile + ';' : '') + (t.barre ? '--band:' + t.barre + ';--band-ink:' + thInk(t.barre) + ';--band-muted:' + thMix(thInk(t.barre), t.barre, .35) + ';--band-line:' + thMix(t.barre, thInk(t.barre), .18) + ';' : '') + '}';
@@ -619,7 +630,7 @@ function themeApply() {
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
   css += 'html.th-carre *:not(.cbadge):not(.dot):not(.sw){border-radius:3px!important}' +
-    'html.th-pastille :is(button,.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
+    'html.th-pastille :is(button:not(.prod):not(.mtile):not(.mod),.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
     'html.th-ombre :is(.prod,.mtile,.mod,section,.cat,.card,.evcard,.modal){box-shadow:0 4px 14px rgba(0,0,0,.10)!important}' + (APP_ID === 'caisse' ? 'html.th-compact body{zoom:.9}' : '');
   ['th-carre', 'th-pastille', 'th-ombre', 'th-compact'].forEach(function (k) { R.classList.remove(k); });
   if (t.forme !== 'arrondi') R.classList.add('th-' + t.forme); if (t.ombre) R.classList.add('th-ombre'); if (t.densite === 'compacte') R.classList.add('th-compact');
@@ -666,7 +677,7 @@ var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee7
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'demo'); localStorage.setItem(KP + 'admin-gh-tokens', '["demo"]'); } } catch (e) {}
-var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // Agri-Garden by Xavier Vaerman (icône de la Caisse)
+var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la Caisse
 var THEME_KEY = KP + 'admin-theme';
 try { document.documentElement.setAttribute('data-theme', themeGet().mode === 'sombre' ? 'dark' : 'light'); } catch (e) {}
 
@@ -792,13 +803,14 @@ function filtered() {
 /* ---------- Calculs ---------- */
 function stats(list) {
   var ok = list.filter(function (s) { return !s.v.annulation; }), ann = list.filter(function (s) { return s.v.annulation; });
-  var S = { pre: 0, nCmd: 0, np: 0, vir: 0, nFact: 0, pay: {}, remRows: {}, liv: { n: 0, m: 0, na: 0, ma: 0, rows: {} }, n: ok.length, total: 0, cash: 0, bc: 0, mixte: 0, ann: ann, art: {}, cats: {}, hours: {}, perBar: {}, remLig: 0, nRemLig: 0, remTic: 0, nRemTic: 0, lignes: 0 };
+  var S = { offN: 0, offVal: 0, pre: 0, nCmd: 0, np: 0, vir: 0, nFact: 0, pay: {}, remRows: {}, liv: { n: 0, m: 0, na: 0, ma: 0, rows: {} }, n: ok.length, total: 0, cash: 0, bc: 0, mixte: 0, ann: ann, art: {}, cats: {}, hours: {}, perBar: {}, remLig: 0, nRemLig: 0, remTic: 0, nRemTic: 0, lignes: 0 };
   ok.forEach(function (s) {
     var v = s.v, p = v.paiement || { cash: 0, bancontact: 0 };
     var vt = +v.total || 0;
     S.total += vt; S.cash += p.cash || 0; S.bc += p.bancontact || 0; if (p.mode === 'mixte') S.mixte++;
     var b = S.perBar[s.barId] || (S.perBar[s.barId] = { nom: s.bar, n: 0, total: 0, cash: 0, bc: 0 });
     b.n++; b.total += vt; b.cash += p.cash || 0; b.bc += p.bancontact || 0;
+    (v.lignes || []).forEach(function (l) { if (l && l.offre && typeof l.offre === 'object') { S.offN += +l.quantite || 0; S.offVal += (+l.offre.prixNormal || 0) * (+l.quantite || 0); } });
     if (v.commande && typeof v.commande === 'object') { S.nCmd++; S.pre += Math.max(0, +v.commande.dejaPaye || 0); }
     var np = vNonPaye(v), vir = 0; if (np && fsGet(v.id, s.soiree).virement) { vir = np; np = 0; }
     S.np += np; S.vir += vir; b.np = (b.np || 0) + np; b.vir = (b.vir || 0) + vir; if (v.facture && typeof v.facture === 'object') S.nFact++;
@@ -884,7 +896,7 @@ function vBand(S) {
     '<span><span class="dot" style="background:#5E8F4E"></span>Bancontact <b>' + money(S.bc) + '</b> (' + Math.round(tot ? pb : 0) + ' %)</span>' +
       (S.np ? '<span><span class="dot" style="background:#C9785F"></span>À facturer (non payé) <b>' + money(S.np) + '</b></span>' : '') + (S.vir ? '<span><span class="dot" style="background:#C9785F"></span>Payé par virement <b>' + money(S.vir) + '</b></span>' : '') + '</div>' +
     '<div class="facts num"><strong>' + S.n + '</strong> vente' + (S.n > 1 ? 's' : '') + ', panier moyen <strong>' + money(S.n ? S.total / S.n : 0) + '</strong>' +
-    (S.mixte ? ', dont ' + S.mixte + ' en paiement mixte (réparti ci-dessus)' : '') + (S.nCmd ? ', <strong>' + S.nCmd + '</strong> commande' + (S.nCmd > 1 ? 's' : '') + ' retirée' + (S.nCmd > 1 ? 's' : '') + (S.pre ? ' (dont ' + money(S.pre) + ' payés à la commande)' : '') : '') + (S.nFact ? ', <strong>' + S.nFact + '</strong> facture' + (S.nFact > 1 ? 's' : '') + ' demandée' + (S.nFact > 1 ? 's' : '') : '') +
+    (S.mixte ? ', dont ' + S.mixte + ' en paiement mixte (réparti ci-dessus)' : '') + (S.offN ? ', <strong>' + S.offN + '</strong> article' + (S.offN > 1 ? 's' : '') + ' offert' + (S.offN > 1 ? 's' : '') + (S.offVal ? ' (valeur ' + money(S.offVal) + ')' : '') : '') + (S.nCmd ? ', <strong>' + S.nCmd + '</strong> commande' + (S.nCmd > 1 ? 's' : '') + ' retirée' + (S.nCmd > 1 ? 's' : '') + (S.pre ? ' (dont ' + money(S.pre) + ' payés à la commande)' : '') : '') + (S.nFact ? ', <strong>' + S.nFact + '</strong> facture' + (S.nFact > 1 ? 's' : '') + ' demandée' + (S.nFact > 1 ? 's' : '') : '') +
     (S.ann.length ? '. ' + S.ann.length + ' vente' + (S.ann.length > 1 ? 's' : '') + ' annulée' + (S.ann.length > 1 ? 's' : '') + ', non comptée' + (S.ann.length > 1 ? 's' : '') : '') + '.</div>' +
     (S.liv.m ? '<div class="facts num">' + 'Articles' + ' <strong>' + money(tot - S.liv.m) + '</strong> · <strong>' + S.liv.n + '</strong> livraison' + (S.liv.n > 1 ? 's' : '') + '</div>' : '') + '</div></div>';
 }
@@ -958,7 +970,7 @@ function vArticles(S) {
 }
 /* Caisse : quantités par point de vente, puis le total de tous les stands */
 function vArticlesStands(S, stands) {
-  stands = stands.slice().sort(function (x, y) { return String(x.id).localeCompare(String(y.id), undefined, { numeric: true }); }); // ordre du catalogue (pdv1 Spy, pdv2…)
+  stands = stands.slice().sort(function (x, y) { return String(x.id).localeCompare(String(y.id), undefined, { numeric: true }); }); // ordre du catalogue (pdv1, pdv2…)
   var arts = Object.keys(S.art).map(function (k) { return S.art[k]; });
   var head = '<thead><tr><th>Article</th>' + stands.map(function (b) { return '<th class="r">' + esc(b.nom) + '</th>'; }).join('') + '<th class="r atot">Tous les stands</th><th class="r">Montant</th><th class="r">Part</th></tr></thead>';
   function cells(o, q, m) { return stands.map(function (b) { var p = o[b.id]; return '<td class="r num">' + (p && p.q ? p.q : '—') + '</td>'; }).join('') + '<td class="r num atot"><strong>' + q + '</strong></td><td class="r num">' + money(m) + '</td><td class="r num">' + (S.lignes ? Math.round(m / S.lignes * 100) : 0) + ' %</td>'; }
@@ -1418,7 +1430,7 @@ var MOD = 'accueil';
 var SUBS = {
   bar: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }],
   chloro: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderStock(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }],
-  sapin: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderSapStock(); } }, { id: 'caisse', nom: 'Caisse', render: function () { renderSapCaisse(); } }, { id: 'commandes', nom: 'Commandes', render: function () { renderSapCommandes(); } }, { id: 'factures', nom: 'Factures', render: function () { renderSapFactures(); } }, { id: 'livraisons', nom: 'Livraisons', render: function () { renderSapLivraisons(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }, { id: 'hist', nom: 'Historique de vente', render: function () { renderSapHist(); } }]
+  sapin: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'offres', nom: 'Offres', render: function () { renderSapOffres(); } }, { id: 'stock', nom: 'Stock', render: function () { renderSapStock(); } }, { id: 'caisse', nom: 'Caisse', render: function () { renderSapCaisse(); } }, { id: 'commandes', nom: 'Commandes', render: function () { renderSapCommandes(); } }, { id: 'factures', nom: 'Factures', render: function () { renderSapFactures(); } }, { id: 'livraisons', nom: 'Livraisons', render: function () { renderSapLivraisons(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }, { id: 'hist', nom: 'Historique de vente', render: function () { renderSapHist(); } }]
 };
 var SUB = { bar: 'catalogue', chloro: 'catalogue', sapin: 'catalogue' };
 /* Anciennes adresses (#bilan, #catalogue, #stock) : renvoyées vers le nouveau menu */
@@ -1431,7 +1443,7 @@ var SUBS_SAPIN_ALL = SUBS.sapin.slice(), MODULES_ALL = MODULES.slice();
 /* Menus selon Admin › Paramètres › Fonctionnalités */
 function featApply() {
   try { document.documentElement.setAttribute('data-theme', themeGet().mode === 'sombre' ? 'dark' : 'light'); } catch (e) {}
-  var want = { catalogue: 1, stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin') };
+  var want = { catalogue: 1, offres: FEAT('offres'), stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin') };
   SUBS.sapin = SUBS_SAPIN_ALL.filter(function (x) { return want[x.id]; });
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
@@ -1483,7 +1495,7 @@ function bilanStatus() {
   return act.length + ' fichier' + (act.length > 1 ? 's' : '') + ' · ' + ns + ' soirée' + (ns > 1 ? 's' : '') + ' · ' + money(S.total);
 }
 function renderHome() {
-  var db = demoDb(), cat = (db[DEMO_CAT_REPO] || {})['catalogue.json'], nv = Object.keys(db[DEMO_SALES_REPO] || {}).filter(function (k) { return /^sapin\/\d{4}-\d{2}-\d{2}_/.test(k); }).length;
+  var db = demoDb(), cat = (db[DEMO_CAT_REPO] || {})['catalogue.json'], nv = Object.keys(db[DEMO_SALES_REPO] || {}).filter(function (k) { return /^sapin\/(ventes\/)?\d{4}-\d{2}-\d{2}_/.test(k); }).length;
   document.getElementById('mod').innerHTML =
     '<div class="band"><div class="home-hero"><h2>' + (SOIREE ? 'Administration de la soirée' : 'Administration de la caisse') + '</h2><p>' + (CLIENT.donnees === 'github' ? 'Les données sont enregistrées dans le dépôt privé du commerce et partagées avec toutes ses tablettes.' : 'Version de démonstration : les données restent dans ce navigateur et sont partagées avec l’app ' + (SOIREE ? 'Caisse Soirée' : 'Caisse') + ' ouverte sur le même appareil.') + '</p></div></div>' +
     '<div class="mods">' + MODULES.map(function (m) {
@@ -1666,15 +1678,15 @@ function ssStart(doc) {
 /* ---------- Ventes de la Caisse (dossier sapin/ du dépôt ventes) ----------
    Chaque fichier est résumé une seule fois (gardé par son sha) : point de vente, jour, quantités par article. */
 var SV = { loaded: false, loading: false, err: null, files: [], cache: null, at: null };
-var SV_KEY = KP + 'admin-sapventes-3';
-try { localStorage.removeItem(KP + 'admin-sapventes'); localStorage.removeItem(KP + 'admin-sapventes-2'); } catch (e) {}
+var SV_KEY = KP + 'admin-sapventes-4';
+try { [KP + 'admin-sapventes', KP + 'admin-sapventes-2', KP + 'admin-sapventes-3'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
 function svCache() {
   if (!SV.cache) { try { SV.cache = JSON.parse(lsGet(SV_KEY) || '{}') || {}; } catch (e) { SV.cache = {}; } }
   return SV.cache;
 }
 function svSummary(d) {
   if (!d || d.format !== 'agri-garden-caisse/ventes' || !Array.isArray(d.ventes)) return { ok: false };
-  var fp = d.pointDeVente || {}, s = { ok: true, key: (fp.id || '?') + '|' + (d.date || ''), maj: d.miseAJour || '', names: {}, q: {}, libres: 0, ids: [] };
+  var fp = d.pointDeVente || {}, s = { ok: true, key: (fp.id || '?') + '|' + (d.date || ''), maj: d.miseAJour || '', names: {}, q: {}, libres: 0, ids: [], offres: {} };
   if (fp.id) s.names[fp.id] = fp.nom || fp.id;
   d.ventes.forEach(function (v) {
     if (!v || v.annulation || typeof v.horodatage !== 'string') return;
@@ -1684,6 +1696,7 @@ function svSummary(d) {
     s.ids.push(v.id);
     (v.lignes || []).forEach(function (l) {
       if (isLivLine(l)) return; // service : jamais déduit du stock
+      if (l.offre && typeof l.offre === 'object' && l.offre.id) s.offres[l.offre.id] = (s.offres[l.offre.id] || 0) + (+l.quantite || 0); // article offert (Offres) : compté et déduit du stock
       if (!l.produitId) { s.libres += +l.quantite || 0; return; }
       var o = s.q[sid] || (s.q[sid] = {}), od = o[day] || (o[day] = {});
       od[l.produitId] = (od[l.produitId] || 0) + (+l.quantite || 0);
@@ -2061,6 +2074,30 @@ document.addEventListener('keydown', function (e) {
    Un fichier de ventes de la Caisse (dépôt ventes, dossier sapin/, ou fichier de l'appareil),
    affiché comme l'Historique de la caisse, mais de la première à la dernière vente de la journée. */
 var HS = { files: null, loading: false, err: null, sel: null, data: null, name: null, busy: false, loadErr: null };
+/* Fichier de ventes Sapins à l'ancien emplacement (racine de sapin/, avant la caisse v42) */
+function svIsOld(path) { return /^sapin\/[^/]+\.json$/i.test(path || ''); }
+/* Ranger les anciens fichiers : GET (contenu + sha), PUT au nouveau chemin (si absent), puis DELETE de l'ancien avec son sha */
+function svTidy() {
+  var tok = getToken(); if (!tok || (HS.mv && HS.mv.busy)) return;
+  var old = (HS.files || []).filter(function (f) { return svIsOld(f.path); }), have = {};
+  (HS.files || []).forEach(function (f) { if (/^sapin\/ventes\/[^/]+$/i.test(f.path)) have[f.path.split('/').pop()] = 1; });
+  HS.mv = { busy: true, done: 0, total: old.length }; render();
+  var moved = 0, skipped = 0, failed = 0, i = 0;
+  function enc(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+  function next() {
+    if (i >= old.length) {
+      HS.mv = { res: moved + ' fichier' + (moved > 1 ? 's' : '') + ' rangé' + (moved > 1 ? 's' : '') + ' dans le dossier des ventes' + (skipped ? ', ' + skipped + ' laissé' + (skipped > 1 ? 's' : '') + ' (déjà présent' + (skipped > 1 ? 's' : '') + ' sous le même nom)' : '') + (failed ? ', ' + failed + ' en erreur' : '') + '.' };
+      HS.files = null; SV.loaded = false; FA.files = null; hsList(); return;
+    }
+    var f = old[i++], name = f.path.split('/').pop(), np = 'sapin/ventes/' + name;
+    if (have[name]) { skipped++; HS.mv.done++; render(); next(); return; }
+    ghFetch('/repos/' + SALES_REPO + '/contents/' + enc(f.path), {}, tok).then(function (j) {
+      return ghFetch('/repos/' + SALES_REPO + '/contents/' + enc(np), { method: 'PUT', body: JSON.stringify({ message: 'Rangement dans sapin/ventes/ (Admin)', content: String(j.content || '').replace(/\s/g, '') }) }, tok)
+        .then(function () { return ghFetch('/repos/' + SALES_REPO + '/contents/' + enc(f.path), { method: 'DELETE', body: JSON.stringify({ message: 'Rangement dans sapin/ventes/ (Admin) : ancien fichier', sha: j.sha }) }, tok); });
+    }).then(function () { moved++; }, function (e) { if (e && e.status === 422) skipped++; else failed++; }).then(function () { HS.mv.done++; render(); next(); });
+  }
+  next();
+}
 function hsParse(f) {
   var name = f.path.split('/').pop(), m = /^(\d{4}-\d{2}-\d{2})_([^_]+)_([^_]+)_([^_.]+)\.json$/i.exec(name), b = bghParse(f.path);
   var stand = m ? m[3].replace(/-/g, ' ') : b.label;
@@ -2110,13 +2147,19 @@ function renderSapHist() {
     var byDay = {}; HS.files.forEach(function (f) { var k = f.date || 'sans-date'; (byDay[k] = byDay[k] || []).push(f); });
     opts = '<select id="hsSel" data-hs="sel" aria-label="Fichier de ventes">' + (HS.sel ? '' : '<option value="">Choisir un fichier…</option>') + Object.keys(byDay).sort().reverse().map(function (d) {
       return '<optgroup label="' + esc(d === 'sans-date' ? 'Sans date' : longDate(d) + ' ' + d.slice(0, 4)) + '">' + byDay[d].map(function (f) {
-        return '<option value="' + esc(f.path) + '"' + (HS.sel === f.path ? ' selected' : '') + '>' + esc((f.date ? shortDate(f.date) + ' · ' : '') + f.stand + (f.app ? ' (appareil ' + f.app + ')' : '')) + '</option>'; }).join('') + '</optgroup>';
+        return '<option value="' + esc(f.path) + '"' + (HS.sel === f.path ? ' selected' : '') + '>' + esc((f.date ? shortDate(f.date) + ' · ' : '') + f.stand + (f.app ? ' (appareil ' + f.app + ')' : '') + (svIsOld(f.path) ? ' · ancien emplacement' : '')) + '</option>'; }).join('') + '</optgroup>';
     }).join('') + '</select>';
   }
   var picker = '<div class="hspick">' + (opts ? '<label class="fl" for="hsSel">Fichier de ventes</label>' + opts : '') +
     '<div class="cbtns">' + (getToken() ? '<button class="ghost sm" data-hs="reload"' + (HS.loading ? ' disabled' : '') + '>' + (HS.loading ? 'Chargement…' : 'Actualiser la liste') + '</button>' : '') +
     '<label class="ghost sm lab">Ouvrir un fichier de l’appareil<input type="file" accept=".json,application/json" data-hsfile></label></div></div>';
-  var band = '<div class="band"><div class="band-top"><h1>Historique de vente</h1></div>' + picker + '</div>';
+  var nOld = (HS.files || []).filter(function (f) { return svIsOld(f.path); }).length;
+  var mv = HS.mv;
+  var tidy = !getToken() || !(nOld || mv) ? '' : '<div class="hstidy">' + (mv && mv.busy ? '<span>Rangement… ' + mv.done + ' / ' + mv.total + '</span>'
+    : mv && mv.res ? '<span>' + esc(mv.res) + '</span> <button class="ghost sm" data-hs="mvOk">OK</button>'
+    : mv && mv.ask ? '<span>Déplacer ' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' vers le dossier des ventes ? Un fichier déjà présent dans ce dossier sous le même nom n’est pas touché.</span> <button class="ghost sm" data-hs="mvGo">Ranger</button> <button class="ghost sm" data-hs="mvNo">Annuler</button>'
+    : '<span>' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' de ventes à l’ancien emplacement.</span> <button class="ghost sm" data-hs="mvAsk">Ranger les anciens fichiers de ventes</button>') + '</div>';
+  var band = '<div class="band"><div class="band-top"><h1>Historique de vente</h1></div>' + picker + tidy + '</div>';
   var main = '';
   if (!getToken()) main += '<div class="alerts"><div class="alert">Appareil verrouillé : la liste des fichiers du dépôt n’est pas disponible. <button class="btn sm" data-a="go" data-v="parametres">Déverrouiller</button> Vous pouvez aussi ouvrir un fichier de l’appareil.</div></div>';
   if (HS.err) main += '<div class="alerts"><div class="alert err">' + HS.err + '</div></div>';
@@ -2139,7 +2182,7 @@ function vSapHist(d) {
   if (!all.length) return h + '<p class="empty">Aucune vente ce jour-là.</p></section>';
   var ids = {}; all.forEach(function (v) { ids[v.id] = v; });
   h += '<div class="hstable">' + all.map(function (v) {
-    var lines = (v.lignes || []).map(function (l) { return '<span>' + (+l.quantite || 0) + ' × ' + esc(l.libelle || '') + (l.remise ? ' <em class="hsrem">(' + hsDisc(l.remise) + ')</em>' : '') + (l.articleLibre || !l.produitId ? ' <span class="tag">article libre</span>' : '') + '</span>'; });
+    var lines = (v.lignes || []).map(function (l) { return '<span>' + (+l.quantite || 0) + ' × ' + esc(l.libelle || '') + (l.remise ? ' <em class="hsrem">(' + hsDisc(l.remise) + ')</em>' : '') + (l.articleLibre || !l.produitId ? ' <span class="tag">article libre</span>' : '') + (l.offre ? ' <span class="tag">offert</span>' : '') + '</span>'; });
     if (v.remiseTicket) lines.push('<span class="hsrem">Remise ticket ' + hsDisc(v.remiseTicket) + '</span>');
     var la = v.livraisonAjoutee, an = v.annulation, notes = [];
     if (la) notes.push('<span class="hsliv">Livraison ajoutée le ' + esc(hsDm(la.horodatage)) + ' à ' + esc(String(la.horodatage || '').slice(11, 16)) + ' · ' + money(+la.montant || 0) + (la.paiement ? ' (' + hsPay(la.paiement) + ')' : '') + '</span>');
@@ -2151,12 +2194,16 @@ function vSapHist(d) {
     if (an) notes.push('<span class="hsann">Annulée à ' + esc(String(an.horodatage || '').slice(11, 16)) + (an.horodatage && an.horodatage.slice(0, 10) !== day ? ' le ' + esc(hsDm(an.horodatage)) : '') + (an.motif ? ' · ' + esc(an.motif) : '') + '</span>');
     return '<div class="hsale' + (an ? ' cancelled' : '') + '"><span class="hh"><b>' + esc(v.horodatage.slice(11, 16)) + '</b><small>n° ' + esc(hsNum(v.id)) + '</small></span>' +
       '<div class="hl">' + lines.join('') + notes.join('') + '</div><span class="hpm">' + hsPay(v.paiement) + '</span><span class="htt">' + money(+v.total || 0) + '</span></div>';
-  }).join('') + '</div>' + (HS.name ? '<p class="hint">Fichier : ' + esc(HS.name) + '</p>' : '') + '</section>';
+  }).join('') + '</div>' + (HS.name ? '<p class="hint">Fichier : ' + esc(String(HS.name).replace(/^sapin\//, '')) + '</p>' : '') + '</section>';
   return h;
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-hs]'); if (!b || b.disabled || b.tagName === 'SELECT') return;
-  if (b.getAttribute('data-hs') === 'reload') { HS.files = null; hsList(); }
+  var ha = b.getAttribute('data-hs');
+  if (ha === 'reload') { HS.files = null; hsList(); }
+  else if (ha === 'mvAsk') { HS.mv = { ask: true }; render(); }
+  else if (ha === 'mvNo' || ha === 'mvOk') { HS.mv = null; render(); }
+  else if (ha === 'mvGo') svTidy();
 });
 document.addEventListener('change', function (e) {
   var t = e.target;
@@ -2207,7 +2254,8 @@ function cxSalesCash(d) {
 function cxLoadSales() {
   var date = CX.date, pdv = CX.pdv, tok = getToken(); if (!tok) return;
   CX.salesLoading = true;
-  ghFetch('/repos/' + SALES_REPO + '/contents/sapin', {}, tok).then(function (l) {
+  var lst = function (dir) { return ghFetch('/repos/' + SALES_REPO + '/contents/' + dir, {}, tok).then(function (l) { return Array.isArray(l) ? l : []; }, function (e) { if (e.status === 404) return []; throw e; }); };
+  Promise.all([lst('sapin/ventes'), lst('sapin')]).then(function (ls) { return ls[0].concat(ls[1]); }).then(function (l) {
     var hits = (Array.isArray(l) ? l : []).filter(function (f) { return f.type === 'file' && f.name.indexOf(date + '_' + pdv + '_') === 0 && /\.json$/i.test(f.name); });
     return Promise.all(hits.map(function (f) { return bghRaw(f.path, tok).then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } }); }));
   }, function (e) { if (e.status === 404) return []; throw e; }).then(function (docs) {
@@ -2587,12 +2635,45 @@ function vCoCard(c) {
     '<span class="costat st-' + st + '">' + esc(c.mode === 'retrait' && st === 'livree' ? 'Retirée' : st === 'livree' ? 'Livrée' : coStatut(st)) + '</span></div>' +
     '<p>' + where + '</p>' +
     '<p class="coart">' + (c.lignes || []).map(function (l) { return esc(l.quantite + ' × ' + l.libelle); }).join(' · ') + '</p>' +
-    '<p class="num"><strong>' + money(+c.total || 0) + '</strong>' + (c.paye && +c.paye.montant ? ' · payé ' + money(+c.paye.montant) + (c.paye.mode ? ' (' + esc((CO_PAY.filter(function (x) { return x.id === c.paye.mode; })[0] || {}).nom || c.paye.mode) + ')' : '') : '') + (reste > 0.004 ? ' · <span class="bad">reste ' + money(reste) + '</span>' : reste < -0.004 ? ' · <span class="warnt">trop payé ' + money(-reste) + '</span>' : ' · <span class="good">payé</span>') + '</p>' +
+    '<p class="num"><strong>' + money(+c.total || 0) + '</strong>' + (c.paye && +c.paye.montant ? ' · payé ' + money(+c.paye.montant) + (c.paye.mode && !(Array.isArray(c.paye.paiements) && c.paye.paiements.length) ? ' (' + esc((CO_PAY.filter(function (x) { return x.id === c.paye.mode; })[0] || {}).nom || c.paye.mode) + ')' : '') : '') + (reste > 0.004 ? ' · <span class="bad">reste ' + money(reste) + '</span>' : reste < -0.004 ? ' · <span class="warnt">trop payé ' + money(-reste) + '</span>' : ' · <span class="good">payé</span>') + '</p>' +
+    (c.paye && Array.isArray(c.paye.paiements) && c.paye.paiements.length ? '<p class="copays">' + c.paye.paiements.map(function (x) { return esc(coPayTxt(x)); }).join(' · ') + '</p>' : '') +
     (c.note ? '<p class="faint">' + esc(c.note) + '</p>' : '') + (enc ? '<p class="coenc">Encaissée à la caisse' + (enc.pointDeVente && enc.pointDeVente.nom ? ' de ' + esc(enc.pointDeVente.nom) : '') + (enc.horodatage ? ' le ' + esc(hsDm(enc.horodatage)) + ' à ' + esc(String(enc.horodatage).slice(11, 16)) : '') + (enc.venteId ? ' · vente n° ' + esc(hsNum(enc.venteId)) : '') + (enc.montant != null ? ' · ' + money(+enc.montant || 0) + (enc.paiement && enc.paiement.mode ? ' (' + esc(hsPayTxt(enc.paiement)) + ')' : '') : '') + '</p>' : '') +
-    (conf ? '<div class="cbtns"><span>' + (conf === 'del' ? (enc ? 'Cette commande a déjà été encaissée à la caisse. ' : '') + 'Supprimer définitivement cette commande ?' : 'Annuler cette commande ?') + '</span><button class="btn danger sm" data-co="' + (conf === 'del' ? 'del' : 'cancelOrder') + '" data-v="' + esc(c.id) + '">' + (conf === 'del' ? 'Supprimer' : 'Annuler la commande') + '</button><button class="btn sm" data-co="noconf">Non</button></div>'
-      : '<div class="cbtns">' + (next ? '<button class="pick sm2" data-co="status" data-v="' + esc(c.id) + '" data-s="' + next[0] + '">' + next[1] + '</button>' : '') + (enc ? '' : '<button class="btn sm" data-co="edit" data-v="' + esc(c.id) + '">Modifier</button>' +
+    (CO.payForm && CO.payForm.id === c.id ? vCoPayForm(c) : conf ? '<div class="cbtns"><span>' + (conf === 'del' ? (enc ? 'Cette commande a déjà été encaissée à la caisse. ' : '') + 'Supprimer définitivement cette commande ?' : 'Annuler cette commande ?') + '</span><button class="btn danger sm" data-co="' + (conf === 'del' ? 'del' : 'cancelOrder') + '" data-v="' + esc(c.id) + '">' + (conf === 'del' ? 'Supprimer' : 'Annuler la commande') + '</button><button class="btn sm" data-co="noconf">Non</button></div>'
+      : '<div class="cbtns">' + (next ? '<button class="pick sm2" data-co="status" data-v="' + esc(c.id) + '" data-s="' + next[0] + '">' + next[1] + '</button>' : '') +
+        (!enc && st !== 'annulee' && reste > 0.004 ? '<button class="btn sm cogood" data-co="payOpen" data-v="' + esc(c.id) + '">Marquer payée</button>' : '') + (enc ? '' : '<button class="btn sm" data-co="edit" data-v="' + esc(c.id) + '">Modifier</button>' +
         (st !== 'annulee' && st !== 'livree' ? '<button class="btn sm" data-co="askCancel" data-v="' + esc(c.id) + '">Annuler</button>' : '<button class="btn sm" data-co="status" data-v="' + esc(c.id) + '" data-s="a-preparer">Remettre à préparer</button>')) +
         '<button class="x" data-co="askDel" data-v="' + esc(c.id) + '">Supprimer</button></div>') + '</div>';
+}
+/* Paiement noté après coup (ex. après la livraison) : par virement ou au livreur. Un paiement au stand s'encode sur la tablette du stand (Commandes › Encaisser). */
+var CO_VIA = [{ id: 'virement', nom: 'Par virement' }, { id: 'livreur', nom: 'Au livreur' }];
+function coPayTxt(x) {
+  var via = x.via === 'stand' ? 'au stand' + (x.stand && x.stand.nom ? ' de ' + x.stand.nom : '') : x.via === 'livreur' ? 'au livreur' : x.via === 'virement' ? 'par virement' : x.via === 'caisse' ? 'à la caisse' : 'à la commande';
+  return (money(+x.montant || 0) + ' ' + via + (x.mode ? ' (' + (x.mode === 'cash' ? 'cash' : x.mode === 'bancontact' ? 'Bancontact' : x.mode) + ')' : '') + (x.le ? ' le ' + hsDm(x.le) : '')).replace(/ /g, ' ');
+}
+function vCoPayForm(c) {
+  var f = CO.payForm, stands = CO.cat ? CO.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [], reste = coReste(c);
+  return '<div class="copay"><span class="fl">Paiement reçu<span class="req" aria-hidden="true"> *</span></span><div class="rsel" role="group" aria-label="Où le paiement a été fait (obligatoire)">' +
+    CO_VIA.map(function (v) { return '<button type="button" class="chip' + (f.via === v.id ? ' on' : '') + '" data-co="payVia" data-v="' + v.id + '">' + v.nom + '</button>'; }).join('') + '</div>' +
+    (f.via === 'livreur' ? '<span class="fl">Mode</span><div class="rsel"><button type="button" class="chip' + (f.mode === 'cash' ? ' on' : '') + '" data-co="payMode" data-v="cash">Cash</button><button type="button" class="chip' + (f.mode === 'bancontact' ? ' on' : '') + '" data-co="payMode" data-v="bancontact">Bancontact</button></div>' : '') +
+    '<label class="fl" for="coPayM">Montant (€)</label><input type="text" inputmode="decimal" id="coPayM" data-copf="montant" value="' + esc(f.montant) + '" autocomplete="off"><p class="hint">Reste à payer : ' + money(reste) + '. Un montant plus petit note un paiement partiel.</p>' +
+    '<p class="hint">Paiement au stand : il s’encode sur la tablette du stand (onglet Commandes › Encaisser), pas ici.</p>' +
+    '<div class="cbtns"><button class="pick sm2" data-co="paySave" data-v="' + esc(c.id) + '"' + (f.via ? '' : ' disabled') + '>Enregistrer le paiement</button><button class="btn sm" data-co="payCancel">Annuler</button></div></div>';
+}
+function coPaySave(id) {
+  var f = CO.payForm, c = coDoc().commandes[id]; if (!c || !f) return;
+  if (f.via !== 'virement' && f.via !== 'livreur') { toast('Choisissez : par virement ou au livreur'); return; }
+  var m = parsePrice(f.montant); if (isNaN(m) || m <= 0) { toast('Montant invalide'); return; }
+  var stand = f.via === 'stand' ? (CO.cat ? CO.cat.pointsDeVente : []).filter(function (p) { return p.id === f.stand; })[0] : null;
+  var v = clone(c), now = new Date().toISOString(), pay = v.paye && typeof v.paye === 'object' ? v.paye : { montant: 0, mode: '' };
+  var entry = { le: now, montant: Math.round(m * 100) / 100, via: f.via, source: 'admin' };
+  if (stand) entry.stand = { id: stand.id, nom: stand.nom };
+  if (f.via === 'livreur') entry.mode = f.mode || 'cash';
+  pay.paiements = (Array.isArray(pay.paiements) ? pay.paiements : (+pay.montant ? [{ montant: +pay.montant, via: pay.mode === 'virement' ? 'virement' : 'commande', mode: pay.mode && pay.mode !== 'virement' ? pay.mode : undefined }] : [])).concat([entry]);
+  pay.montant = Math.round(((+pay.montant || 0) + entry.montant) * 100) / 100;
+  pay.mode = f.via === 'virement' ? 'virement' : entry.mode; pay.lieu = f.via;
+  v.paye = pay; v.modifieLe = now; v.historique = (v.historique || []).concat([{ paiement: entry.montant, via: f.via, le: now }]);
+  CO.payForm = null; coOp({ t: 'set', id: id, v: v });
+  toast(coReste(v) > 0.004 ? 'Paiement partiel noté · reste ' + money(coReste(v)) : 'Commande marquée payée');
 }
 function coTotal(f) { var t = 0; Object.keys(f.q).forEach(function (pid) { var n = parseQ(f.q[pid]); var p = f.prix[pid]; if (n > 0 && p != null) t += n * p; }); return Math.round(t * 100) / 100; }
 function vCoForm() {
@@ -2606,8 +2687,8 @@ function vCoForm() {
     '<div class="cogrid"><div><label class="fl" for="coNom">Nom du client<span class="req" aria-hidden="true"> *</span></label><input type="text" id="coNom" data-cof="nom" value="' + esc(f.nom) + '" required autocomplete="off"></div>' +
     '<div><label class="fl" for="coTel">Téléphone</label><input type="text" inputmode="tel" id="coTel" data-cof="tel" value="' + esc(f.tel) + '" autocomplete="off"></div>' +
     '<div><label class="fl" for="coMail">E-mail</label><input type="text" inputmode="email" id="coMail" data-cof="email" value="' + esc(f.email) + '" autocomplete="off"></div></div>' +
-    '<span class="fl">Remise au client</span><div class="rsel"><button type="button" class="chip' + (f.mode === 'livraison' ? ' on' : '') + '" data-co="mode" data-v="livraison">Livraison</button><button type="button" class="chip' + (f.mode === 'retrait' ? ' on' : '') + '" data-co="mode" data-v="retrait">Retrait sur un stand</button></div>' +
-    (f.mode === 'livraison'
+    '<span class="fl">Remise au client<span class="req" aria-hidden="true"> *</span></span><div class="rsel" role="group" aria-label="Remise au client (obligatoire)"><button type="button" class="chip' + (f.mode === 'livraison' ? ' on' : '') + '" data-co="mode" data-v="livraison">Livraison</button><button type="button" class="chip' + (f.mode === 'retrait' ? ' on' : '') + '" data-co="mode" data-v="retrait">Retrait sur un stand</button></div>' +
+    (!f.mode ? '<p class="hint">Choisissez Livraison ou Retrait sur un stand.</p>' : f.mode === 'livraison'
       ? '<div class="cogrid"><div class="wide"><label class="fl" for="coAdr">Adresse de livraison<span class="req" aria-hidden="true"> *</span></label><input type="text" id="coAdr" data-cof="adresse" aria-required="true" value="' + esc(f.adresse) + '" autocomplete="off"></div><div><label class="fl" for="coDate">Date de livraison</label><input type="date" id="coDate" data-cof="date" value="' + esc(f.date) + '"></div><div><label class="fl" for="coCren">Créneau</label><input type="text" id="coCren" data-cof="creneau" value="' + esc(f.creneau) + '" placeholder="Ex. 14h–16h" autocomplete="off"></div></div>'
       : '<div class="cogrid"><div><label class="fl" for="coStand">Stand</label><select id="coStand" data-cof="stand">' + stands.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.stand === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>'; }).join('') + '</select></div><div><label class="fl" for="coDate">Date de retrait</label><input type="date" id="coDate" data-cof="date" value="' + esc(f.date) + '"></div></div>') +
     '<span class="fl">Articles<span class="req" aria-hidden="true"> *</span> <span class="faint">(au moins un)</span></span>' + (rows ? '<div class="scroll"><table class="stab bil sstab"><thead><tr><th>Article</th><th class="r">Prix</th><th class="r">Quantité</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="empty">Catalogue de la Caisse indisponible.</p>') +
@@ -2619,9 +2700,18 @@ function vCoForm() {
     '<div class="cbtns"><button class="pick" type="submit">' + (f.id ? 'Enregistrer les modifications' : 'Enregistrer la commande') + '</button><button class="btn" type="button" data-co="cancelForm">Annuler</button></div></form></section>';
 }
 function coAfter() { var f = CO.form; if (f && f.focus) { var i = document.getElementById(f.focus); f.focus = null; if (i) i.focus(); } }
+/* Article « Livraison » du catalogue : quantité 1 par défaut quand on choisit Livraison, retirée si on repasse en retrait (si elle avait été mise automatiquement) */
+function coLivId() { var id = null; if (CO.cat) CO.cat.categories.forEach(function (k) { k.produits.forEach(function (p) { if (!id && p.actif !== false && isLivProduct(p)) id = p.id; }); }); return id; }
+function coSetMode(m) {
+  var f = CO.form, lid = coLivId(); f.mode = m; if (!lid) return;
+  var cur = parseQ(f.q[lid] || '');
+  if (m === 'livraison' && !cur) { f.q[lid] = '1'; f.livAuto = true; }
+  else if (m === 'retrait' && f.livAuto && String(f.q[lid]) === '1') { delete f.q[lid]; f.livAuto = false; }
+}
 function coSubmit() {
   var f = CO.form, nom = (f.nom || '').trim();
   if (!nom) { toast('Indiquez le nom du client'); return; }
+  if (f.mode !== 'livraison' && f.mode !== 'retrait') { toast('Choisissez la remise au client : livraison ou retrait'); return; }
   var lignes = [], bad = false;
   Object.keys(f.q).forEach(function (pid) { var n = parseQ(f.q[pid]); if (n == null || n === 0) return; if (isNaN(n) || n < 0 || Math.round(n) !== n) { bad = true; return; } var pu = +f.prix[pid] || 0; lignes.push({ produitId: pid, libelle: f.lib[pid] || pid, prixUnitaire: pu, quantite: n, total: Math.round(pu * n * 100) / 100 }); });
   if (bad) { toast('Quantités : nombres entiers'); return; }
@@ -2639,6 +2729,7 @@ function coSubmit() {
     paye: { montant: Math.round(paye * 100) / 100, mode: paye > 0 ? f.pmode || '' : '' }, statut: st, note: (f.note || '').trim(),
     historique: (old && old.historique ? old.historique.slice() : []).concat(!old ? [{ statut: st, le: now }] : old.statut !== st ? [{ statut: st, le: now }] : []) };
   if (old) v.modifieLe = now;
+  if (old && old.paye && Array.isArray(old.paye.paiements) && Math.abs((+old.paye.montant || 0) - v.paye.montant) < 0.005) { v.paye.paiements = old.paye.paiements; v.paye.mode = old.paye.mode; v.paye.lieu = old.paye.lieu; } // détail des paiements gardé si le montant payé n'a pas changé
   var id = f.id || 'cmd-' + now.replace(/\D/g, '').slice(0, 14) + '-' + Math.random().toString(36).slice(2, 6);
   CO.form = null; coOp({ t: 'set', id: id, v: v });
   toast(old ? 'Commande modifiée' : 'Commande enregistrée');
@@ -2649,15 +2740,15 @@ function coSetStatus(id, s) {
   coOp({ t: 'set', id: id, v: v });
 }
 function coCsv() {
-  var rows = [['N°', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Mode', 'Adresse / stand', 'Date', 'Créneau', 'Articles', 'Total (€)', 'Payé (€)', 'Paiement', 'Reste (€)', 'Remarque', 'Encaissée à la caisse']];
+  var rows = [['N°', 'Statut', 'Client', 'Téléphone', 'E-mail', 'Mode', 'Adresse / stand', 'Date', 'Créneau', 'Articles', 'Total (€)', 'Payé (€)', 'Paiement', 'Reste (€)', 'Remarque', 'Encaissée à la caisse', 'Paiements']];
   coList(coDoc()).sort(function (a, b) { return (a.numero || 0) - (b.numero || 0); }).forEach(function (c) {
     var cl = c.client || {};
-    rows.push([c.numero || '', coStatut(c.statut), cl.nom || '', cl.tel || '', cl.email || '', c.mode === 'retrait' ? 'Retrait' : 'Livraison', c.mode === 'retrait' ? (c.retrait && c.retrait.stand && c.retrait.stand.nom) || '' : (c.livraison && c.livraison.adresse) || '', coDate(c), c.livraison && c.livraison.creneau || '', (c.lignes || []).map(function (l) { return l.quantite + ' x ' + l.libelle; }).join(', '), +c.total || 0, c.paye && +c.paye.montant || 0, c.paye && c.paye.mode || '', coReste(c), c.note || '', c.encaissement ? [c.encaissement.pointDeVente && c.encaissement.pointDeVente.nom, c.encaissement.horodatage && String(c.encaissement.horodatage).slice(0, 16).replace('T', ' '), c.encaissement.venteId].filter(Boolean).join(' · ') : '']);
+    rows.push([c.numero || '', coStatut(c.statut), cl.nom || '', cl.tel || '', cl.email || '', c.mode === 'retrait' ? 'Retrait' : 'Livraison', c.mode === 'retrait' ? (c.retrait && c.retrait.stand && c.retrait.stand.nom) || '' : (c.livraison && c.livraison.adresse) || '', coDate(c), c.livraison && c.livraison.creneau || '', (c.lignes || []).map(function (l) { return l.quantite + ' x ' + l.libelle; }).join(', '), +c.total || 0, c.paye && +c.paye.montant || 0, c.paye && c.paye.mode || '', coReste(c), c.note || '', c.encaissement ? [c.encaissement.pointDeVente && c.encaissement.pointDeVente.nom, c.encaissement.horodatage && String(c.encaissement.horodatage).slice(0, 16).replace('T', ' '), c.encaissement.venteId].filter(Boolean).join(' · ') : '', c.paye && Array.isArray(c.paye.paiements) ? c.paye.paiements.map(coPayTxt).join(' ; ') : '']);
   });
   download('commandes-sapins_' + CO.year + '.csv', rows); toast('Fichier pour Excel téléchargé');
 }
 function coFormFrom(c) {
-  var f = { id: c ? c.id : null, numero: c ? c.numero : null, nom: '', tel: '', email: '', mode: 'livraison', adresse: '', date: '', creneau: '', stand: '', q: {}, prix: {}, lib: {}, paye: '', pmode: '', statut: 'a-preparer', note: '', focus: 'coNom' };
+  var f = { id: c ? c.id : null, numero: c ? c.numero : null, nom: '', tel: '', email: '', mode: '', adresse: '', date: '', creneau: '', stand: '', q: {}, prix: {}, lib: {}, paye: '', pmode: '', statut: 'a-preparer', note: '', focus: 'coNom' };
   var st = CO.cat ? CO.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
   f.stand = (st.filter(function (p) { return /spy/i.test(p.nom); })[0] || st[0] || {}).id || '';
   if (c) {
@@ -2679,11 +2770,16 @@ document.addEventListener('click', function (e) {
   else if (a === 'new') { CO.form = coFormFrom(null); render(); window.scrollTo(0, 0); }
   else if (a === 'edit') { var c = coDoc().commandes[v]; if (c) { CO.form = coFormFrom(Object.assign({ id: v }, c)); render(); window.scrollTo(0, 0); } }
   else if (a === 'cancelForm') { CO.form = null; render(); }
-  else if (a === 'mode') { CO.form.mode = v; render(); }
+  else if (a === 'mode') { coSetMode(v); render(); }
   else if (a === 'status') { coSetStatus(v, b.getAttribute('data-s')); toast(coStatut(b.getAttribute('data-s'))); }
   else if (a === 'askCancel') { CO.confirm = { id: v, kind: 'cancel' }; render(); }
   else if (a === 'askDel') { CO.confirm = { id: v, kind: 'del' }; render(); }
   else if (a === 'noconf') { CO.confirm = null; render(); }
+  else if (a === 'payOpen') { var pc = coDoc().commandes[v]; if (pc) { var st0 = CO.cat ? CO.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [], sd = pc.mode === 'retrait' && pc.retrait && pc.retrait.stand ? pc.retrait.stand.id : ((st0.filter(function (p) { return /spy/i.test(p.nom); })[0] || st0[0] || {}).id || ''); CO.confirm = null; CO.payForm = { id: v, via: '', stand: sd, mode: 'cash', montant: String(coReste(Object.assign({ id: v }, pc))).replace('.', ',') }; render(); } }
+  else if (a === 'payVia') { CO.payForm.via = v; render(); }
+  else if (a === 'payMode') { CO.payForm.mode = v; render(); }
+  else if (a === 'payCancel') { CO.payForm = null; render(); }
+  else if (a === 'paySave') coPaySave(v);
   else if (a === 'cancelOrder') { CO.confirm = null; coSetStatus(v, 'annulee'); toast('Commande annulée'); }
   else if (a === 'del') { CO.confirm = null; coOp({ t: 'del', id: v }); toast('Commande supprimée'); }
   else if (a === 'csv') coCsv();
@@ -2695,7 +2791,8 @@ document.addEventListener('input', function (e) {
   if (t.hasAttribute('data-cof')) CO.form[t.getAttribute('data-cof')] = t.value;
   else if (t.hasAttribute('data-coq')) { CO.form.q[t.getAttribute('data-coq')] = t.value; var el = document.getElementById('coTot'); if (el) el.innerHTML = 'Total : <strong>' + money(coTotal(CO.form)) + '</strong>'; }
 });
-document.addEventListener('change', function (e) { var t = e.target; if (CO.form && t.hasAttribute && t.hasAttribute('data-cof') && t.tagName === 'SELECT') CO.form[t.getAttribute('data-cof')] = t.value; });
+document.addEventListener('change', function (e) { var t = e.target; if (CO.form && t.hasAttribute && t.hasAttribute('data-cof') && t.tagName === 'SELECT') CO.form[t.getAttribute('data-cof')] = t.value; if (CO.payForm && t.hasAttribute && t.hasAttribute('data-copf')) CO.payForm[t.getAttribute('data-copf')] = t.value; });
+document.addEventListener('input', function (e) { var t = e.target; if (CO.payForm && t.hasAttribute && t.hasAttribute('data-copf')) CO.payForm[t.getAttribute('data-copf')] = t.value; });
 document.addEventListener('submit', function (e) { if (!e.target.closest('[data-co-form]')) return; e.preventDefault(); coSubmit(); });
 document.addEventListener('keydown', function (e) {
   var t = e.target; if (e.key !== 'Enter' || !t.hasAttribute || !t.hasAttribute('data-coq')) return;
@@ -3027,6 +3124,112 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.hasAttribute && e.target.hasAttribute('data-lv-n')) e.target.blur(); });
 
+/* ================= Gestion d’événement › Offres (ex. 1 gobelet offert par vente, 20 au total, sur un stand) =================
+   Fichier offres.json publié à côté de catalogue.json (dépôt virtuel DEMO_CAT_REPO) ; la Caisse l'applique si la fonctionnalité « offres » est active.
+   Ligne offerte dans une vente : { produitId, libelle, prixUnitaire: 0, quantite, total: 0, offre: { id, libelle, prixNormal } }. */
+var OF_FMT = 'agri-garden-caisse/offres', OF_FILE = 'offres.json';
+var OF = { loaded: false, loading: false, sha: null, version: 0, list: [], err: null, cat: null, catErr: null, form: null, busy: false, confirm: null, majLe: null };
+function ofLoad() {
+  if (OF.loading) return; OF.loading = true; OF.err = null;
+  var pCat = ghGetCatalogue(SAPIN_REPO, getToken()).then(function (r) { OF.cat = r.json ? normalizeCat(r.json) : null; OF.catErr = r.json ? null : 'Le catalogue de la Caisse n’est pas encore publié.'; }, function (e) { OF.catErr = ghErrText(e, 'de lire'); });
+  var pOf = ghFetch('/repos/' + SAPIN_REPO + '/contents/' + OF_FILE, {}, getToken()).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
+    .then(function (r) { OF.sha = r.sha; OF.list = r.json && r.json.format === OF_FMT && Array.isArray(r.json.offres) ? r.json.offres : []; OF.version = r.json && +r.json.version || 0; OF.majLe = r.json && r.json.majLe || null; }, function (e) { OF.err = ghErrText(e, 'de lire'); });
+  Promise.all([pCat, pOf]).then(function () { OF.loading = false; OF.loaded = true; render(); });
+}
+/* Écriture : relire, remplacer la liste par celle de l'écran, PUT avec sha (2 réessais sur conflit) */
+function ofPublish(list, msg, tries) {
+  if (!getToken()) { toast('Déverrouillez l’appareil dans Paramètres'); return; }
+  OF.busy = true; render();
+  var url = '/repos/' + SAPIN_REPO + '/contents/' + OF_FILE;
+  ghFetch(url, {}, getToken()).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
+    .then(function (r) {
+      var v = Math.max(r.json && +r.json.version || 0, OF.version || 0) + 1, file = { format: OF_FMT, formatVersion: 1, version: v, majLe: new Date().toISOString(), majPar: 'admin', offres: list };
+      var body = { message: 'Offres v' + v + ' (Admin) : ' + msg, content: utf8b64(JSON.stringify(file, null, 1) + '\n') }; if (r.sha) body.sha = r.sha;
+      return ghFetch(url, { method: 'PUT', body: JSON.stringify(body) }, getToken()).then(function (res) { return { file: file, sha: res && res.content && res.content.sha }; });
+    })
+    .then(function (x) { OF.busy = false; OF.list = x.file.offres; OF.version = x.file.version; OF.majLe = x.file.majLe; OF.sha = x.sha; OF.form = null; OF.confirm = null; render(); toast('Offres publiées pour les caisses'); },
+      function (e) { OF.busy = false; if ((e.status === 409 || e.status === 422) && (tries || 0) < 2) { ofPublish(list, msg, (tries || 0) + 1); return; } OF.err = ghErrText(e, 'de publier'); render(); });
+}
+/* Nombre de pièces offertes par offre, d'après les fichiers de ventes (doublon stand + jour : le plus récent gagne) */
+function ofCounts() {
+  var res = {}; if (!SV.loaded) return null;
+  var cache = svCache(), best = {};
+  SV.files.forEach(function (f) { var s = cache[f.sha]; if (!s || !s.ok) return; if (!best[s.key] || s.maj > best[s.key].maj) best[s.key] = s; });
+  Object.keys(best).forEach(function (k) { var o = best[k].offres || {}; Object.keys(o).forEach(function (id) { res[id] = (res[id] || 0) + o[id]; }); });
+  return res;
+}
+function ofProducts() { var out = []; if (OF.cat) OF.cat.categories.forEach(function (k) { k.produits.forEach(function (p) { if (!isLivProduct(p)) out.push({ id: p.id, libelle: (k.prefixe === false ? '' : k.nom + ' ') + p.libelle, prix: +p.prix || 0 }); }); }); return out; }
+function ofProdName(id) { var p = ofProducts().filter(function (x) { return x.id === id; })[0]; return p ? p.libelle : id; }
+function renderSapOffres() {
+  var el = document.getElementById('mod');
+  if (!OF.loaded && !OF.loading && getToken()) { ofLoad(); }
+  if (getToken() && !SV.loaded && !SV.loading) svLoad();
+  var band = '<div class="band"><div class="band-top"><h1>Offres</h1></div><p class="soon-lead">Articles offerts par la Caisse, par exemple une offre de lancement dans un stand. Publié dans <span class="mono">offres.json</span>, à côté du catalogue.</p></div>';
+  var alerts = [];
+  if (!getToken()) alerts.push('<div class="alert">Appareil verrouillé : les offres publiées ne peuvent pas être lues. <button class="btn sm" data-a="go" data-v="parametres">Déverrouiller</button></div>');
+  if (OF.err) alerts.push('<div class="alert err">' + OF.err + '</div>');
+  if (OF.catErr) alerts.push('<div class="alert err">' + OF.catErr + '</div>');
+  var main = alerts.length ? '<div class="alerts">' + alerts.join('') + '</div>' : '';
+  if (OF.loading || (!OF.loaded && getToken())) { el.innerHTML = band + '<main>' + main + '<section><p class="empty">Lecture des offres…</p></section></main>' + vToast(); return; }
+  if (OF.form) { el.innerHTML = band + '<main>' + main + vOfForm() + '</main>' + vToast(); return; }
+  var cnt = ofCounts(), today = todayIso();
+  var h = '<section><div class="row-between"><h3>Offres publiées</h3><div class="cbtns"><button class="pick" data-of="new"' + (OF.cat ? '' : ' disabled') + '>+ Nouvelle offre</button>' + (getToken() ? '<button class="btn" data-of="reload">Actualiser</button>' : '') + '</div></div>' +
+    '<p class="hint">' + (OF.version ? 'Version ' + OF.version + (OF.majLe ? ' du ' + esc(dmy(OF.majLe.slice(0, 10))) : '') + '. ' : 'Aucune offre publiée. ') + (cnt ? 'Compteurs d’après les fichiers de ventes envoyés par les caisses' + (SV.at ? ' (lus à ' + String(SV.at.getHours()).padStart(2, '0') + ':' + String(SV.at.getMinutes()).padStart(2, '0') + ')' : '') + '. <button class="ghost sm" data-of="sales">Relire les ventes</button>' : SV.loading ? 'Lecture des ventes…' : '') + '</p>';
+  if (!OF.list.length) h += '<p class="empty">Aucune offre.</p>';
+  h += OF.list.map(function (o) {
+    var n = cnt ? cnt[o.id] || 0 : null, q = +o.quantite || 0, reste = q ? Math.max(0, q - (n || 0)) : null, conf = OF.confirm === o.id;
+    var st = !o.actif ? ['off', 'Désactivée'] : o.du && today < o.du ? ['wait', 'Pas encore commencée'] : o.au && today > o.au ? ['off', 'Terminée (date)'] : q && n != null && n >= q ? ['off', 'Épuisée'] : ['on', 'En cours'];
+    return '<div class="ofcard st-' + st[0] + '"><div class="row-between"><strong>' + esc(o.libelle || 'Offre') + '</strong><span class="ofstat st-' + st[0] + '">' + st[1] + '</span></div>' +
+      '<p>Article offert : ' + esc(ofProdName(o.produitId)) + (o.maxParVente ? ' · ' + o.maxParVente + ' par vente au plus' : '') + ' · stand <strong>' + esc((o.pdv && o.pdv.nom) || '?') + '</strong>' + (o.du || o.au ? ' · ' + (o.du ? 'du ' + esc(dmy(o.du)) : '') + (o.au ? ' au ' + esc(dmy(o.au)) : '') : '') + '</p>' +
+      (q ? '<div class="ofbar"><i style="width:' + Math.min(100, (n || 0) / q * 100) + '%"></i></div><p class="num"><strong>' + (n == null ? '…' : n) + ' / ' + q + '</strong> offert' + ((n || 0) > 1 ? 's' : '') + (reste != null && n != null ? ' · reste ' + reste : '') + (o.prixNormal ? ' · valeur offerte ' + money((n || 0) * o.prixNormal) : '') + '</p>' : '<p class="num">' + (n == null ? '…' : n) + ' offert' + ((n || 0) > 1 ? 's' : '') + ' (sans limite)</p>') +
+      (conf ? '<div class="cbtns"><span>Supprimer cette offre ? Les caisses arrêteront de l’appliquer.</span><button class="btn danger sm" data-of="del" data-v="' + esc(o.id) + '">Supprimer</button><button class="btn sm" data-of="noconf">Non</button></div>'
+        : '<div class="cbtns"><button class="btn sm" data-of="edit" data-v="' + esc(o.id) + '">Modifier</button><button class="btn sm" data-of="toggle" data-v="' + esc(o.id) + '">' + (o.actif ? 'Désactiver' : 'Activer') + '</button><button class="x" data-of="askDel" data-v="' + esc(o.id) + '">Supprimer</button></div>') + '</div>';
+  }).join('') + '<p class="hint">Sur la tablette du stand, l’article est mis à 0 € automatiquement (une ligne « offert » séparée sur le ticket et dans la vente) tant qu’il en reste, puis l’offre s’arrête. Il sort du stock comme une vente. Les caisses appliquent les offres après leur mise à jour.</p></section>';
+  el.innerHTML = band + '<main>' + main + h + '</main>' + vToast();
+}
+function vOfForm() {
+  var f = OF.form, prods = ofProducts(), pdvs = OF.cat ? OF.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
+  function fld(lab, k, val, extra, req) { return '<label class="fl" for="of-' + k + '">' + lab + (req ? '<span class="req" aria-hidden="true"> *</span>' : '') + '</label><input type="text" id="of-' + k + '" data-off="' + k + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + ' autocomplete="off">'; }
+  return '<section class="coform"><h3>' + (f.id ? 'Modifier l’offre' : 'Nouvelle offre') + '</h3>' +
+    fld('Libellé (imprimé sur le ticket)', 'libelle', f.libelle, ' placeholder="Ex. Gobelet offert"', true) +
+    '<div class="cogrid"><div><label class="fl" for="of-produitId">Article offert<span class="req" aria-hidden="true"> *</span></label><select id="of-produitId" data-off="produitId">' + (f.produitId ? '' : '<option value="" selected>— Choisir l’article —</option>') + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.produitId === p.id ? ' selected' : '') + '>' + esc(p.libelle) + ' (' + money(p.prix) + ')</option>'; }).join('') + '</select></div>' +
+    '<div><label class="fl" for="of-pdv">Stand<span class="req" aria-hidden="true"> *</span></label><select id="of-pdv" data-off="pdv">' + (f.pdv ? '' : '<option value="" selected>— Choisir le stand —</option>') + pdvs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.pdv === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>'; }).join('') + '</select></div></div>' +
+    '<div class="cogrid"><div>' + fld('Nombre offert au total', 'quantite', f.quantite, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div><div>' + fld('Au plus par vente', 'maxParVente', f.maxParVente, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div></div>' +
+    '<div class="cogrid"><div><label class="fl" for="of-du">Du (facultatif)</label><input type="date" id="of-du" data-off="du" value="' + esc(f.du) + '"></div><div><label class="fl" for="of-au">Au (facultatif)</label><input type="date" id="of-au" data-off="au" value="' + esc(f.au) + '"></div></div>' +
+    '<label class="tkchk"><input type="checkbox" data-off="actif"' + (f.actif ? ' checked' : '') + '> Offre active</label>' +
+    '<p class="reqnote"><span class="req">*</span> champ obligatoire</p>' +
+    '<div class="cbtns" style="margin-top:18px"><button class="pick" data-of="save"' + (OF.busy ? ' disabled' : '') + '>' + (OF.busy ? 'Publication…' : 'Enregistrer et publier') + '</button><button class="btn" data-of="cancel">Annuler</button></div></section>';
+}
+function ofSave() {
+  var f = OF.form, lib = (f.libelle || '').trim();
+  if (!lib) { toast('Indiquez le libellé'); return; }
+  if (!f.produitId || !f.pdv) { toast('Choisissez l’article et le stand'); return; }
+  var q = String(f.quantite || '').trim(), m = String(f.maxParVente || '').trim();
+  if ((q && !/^\d+$/.test(q)) || (m && !/^\d+$/.test(m)) || q === '0' || m === '0') { toast('Nombres entiers positifs (ou vide)'); return; }
+  if (f.du && f.au && f.au < f.du) { toast('La date de fin est avant le début'); return; }
+  var pd = (OF.cat.pointsDeVente.filter(function (p) { return p.id === f.pdv; })[0]) || { id: f.pdv, nom: f.pdv }, pr = ofProducts().filter(function (p) { return p.id === f.produitId; })[0];
+  var o = { id: f.id || 'offre-' + slug(pd.nom + '-' + (pr ? pr.libelle : f.produitId), 30) + '-' + Math.random().toString(36).slice(2, 6), libelle: lib, produitId: f.produitId, pdv: { id: pd.id, nom: pd.nom },
+    quantite: q ? +q : null, maxParVente: m ? +m : null, du: f.du || '', au: f.au || '', actif: !!f.actif, prixNormal: pr ? pr.prix : null, creeLe: f.creeLe || new Date().toISOString() };
+  var list = OF.list.filter(function (x) { return x.id !== o.id; }).concat([o]);
+  ofPublish(list, (f.id ? 'modification ' : 'nouvelle offre ') + lib);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-of]'); if (!b || b.disabled) return;
+  var a = b.getAttribute('data-of'), v = b.getAttribute('data-v');
+  if (a === 'new') { OF.form = { id: null, libelle: '', produitId: '', pdv: '', quantite: '', maxParVente: '', du: '', au: '', actif: true }; render(); }
+  else if (a === 'edit') { var o = OF.list.filter(function (x) { return x.id === v; })[0]; if (o) { OF.form = { id: o.id, libelle: o.libelle, produitId: o.produitId, pdv: o.pdv && o.pdv.id, quantite: o.quantite ? String(o.quantite) : '', maxParVente: o.maxParVente ? String(o.maxParVente) : '', du: o.du || '', au: o.au || '', actif: !!o.actif, creeLe: o.creeLe }; render(); } }
+  else if (a === 'cancel') { OF.form = null; render(); }
+  else if (a === 'save') ofSave();
+  else if (a === 'toggle') { var t = OF.list.map(function (x) { return x.id === v ? Object.assign({}, x, { actif: !x.actif }) : x; }); ofPublish(t, 'activer / désactiver'); }
+  else if (a === 'askDel') { OF.confirm = v; render(); }
+  else if (a === 'noconf') { OF.confirm = null; render(); }
+  else if (a === 'del') { ofPublish(OF.list.filter(function (x) { return x.id !== v; }), 'suppression'); }
+  else if (a === 'reload') { OF.loaded = false; SV.loaded = false; render(); }
+  else if (a === 'sales') { SV.loaded = false; svLoad(); }
+});
+document.addEventListener('input', function (e) { var t = e.target; if (OF.form && t.hasAttribute && t.hasAttribute('data-off') && t.type !== 'checkbox' && t.tagName !== 'SELECT') OF.form[t.getAttribute('data-off')] = t.value; });
+document.addEventListener('change', function (e) { var t = e.target; if (OF.form && t.hasAttribute && t.hasAttribute('data-off')) OF.form[t.getAttribute('data-off')] = t.type === 'checkbox' ? t.checked : t.value; });
+
 function sapHomeStatus() {
   var st = BIL_CUR === 'sapin' ? { FILES: FILES } : BIL_ST.sapin;
   var n = st ? st.FILES.filter(function (f) { return f.status === 'ok'; }).length : 0;
@@ -3179,7 +3382,7 @@ function exampleCatalogue(repo) {
   if (false) return { format: repo.format, formatVersion: 1, version: 1, date: '2026-10-13', exemple: true,
     pointsDeVente: [{ id: 'pdv1', nom: 'Point de vente 1', actif: true }, { id: 'pdv2', nom: 'Point de vente 2', actif: true }],
     categories: [{ id: 'nord', nom: 'Nordmann', ordre: 1, actif: true, produits: [{ id: 'n1', libelle: '100–125 cm', prix: 39, ordre: 1, actif: true }, { id: 'n2', libelle: '125–150 cm', prix: 49, ordre: 2, actif: true }, { id: 'n3', libelle: '150–175 cm', prix: 59, ordre: 3, actif: true }] },
-      { id: 'acc', nom: 'Accessoires', ordre: 2, actif: true, prefixe: false, produits: [{ id: 'a1', libelle: 'Croix en bois', prix: 10, ordre: 1, actif: true }, { id: 'a2', libelle: 'Pied métal', prix: 15, ordre: 2, actif: false }] }] };
+      { id: 'acc', nom: 'Accessoires', ordre: 2, actif: true, prefixe: false, produits: [{ id: 'a1', libelle: 'Article', prix: 10, ordre: 1, actif: true }, { id: 'a2', libelle: 'Pied métal', prix: 15, ordre: 2, actif: false }] }] };
   return { format: repo.format, formatVersion: 1, version: 1, date: '2026-10-16', exemple: true,
     pointsDeVente: [{ id: 'pdv1', nom: 'Bar 1', actif: true }, { id: 'pdv2', nom: 'Bar 2', actif: true }],
     categories: [
@@ -3685,8 +3888,16 @@ function vApPreview(part) {
     row('TOTAL', '12,00 EUR', 'aptk-tot') + (tk.tauxTVA > 0 ? row('dont TVA ' + String(tk.tauxTVA).replace('.', ',') + ' %', (12 - 12 / (1 + tk.tauxTVA / 100)).toFixed(2).replace('.', ',')) : '') + (AF.nbArticles ? '<div style="text-align:left">3 articles</div>' : '') +
     '<div class="aptk-sep">' + sep + '</div>' + (AF.paiement ? row('Cash', '12,00') : '') + (AF.rendu ? row('Reçu', '20,00') + row('Rendu', '8,00') : '') + '<br>' +
     (themeSaisonActive(tk) || (tk.saison && SUB.parametres === 'ticket') ? '<div><b>' + esc(tk.saison) + '</b>' + (themeSaisonActive(tk) ? '' : ' <span class="faint">(hors période)</span>') + '</div>' : '') +
-    (tk.merci ? '<div><b>' + esc(tk.merci) + '</b></div>' : '') + (tk.qr ? '<div><span class="aptk-qr">QR</span></div>' + (tk.qrTexte ? '<div>' + esc(tk.qrTexte) + '</div>' : '') : '') +
+    (tk.merci ? '<div><b>' + esc(tk.merci) + '</b></div>' : '') + (tk.message ? '<div style="margin-top:6px">' + esc(tk.message) + '</div>' : '') + (tk.qr ? '<div>' + thQrImg(tk.qr, W) + '</div>' : '') + (tk.qrTexte ? '<div>' + esc(tk.qrTexte) + '</div>' : '') +
     (tk.mention ? '<div class="faint">' + esc(tk.mention) + '</div>' : '') + '</div>';
+}
+/* QR code de l'aperçu du ticket, dessiné comme sur le papier (qrcode-generator, repris de la Caisse ; l'imprimante dessine le sien) */
+function thQrImg(txt, W) {
+  try {
+    var qr = qrcode(0, 'M'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; qr.addData(txt); qr.make();
+    var dots = qr.getModuleCount() * (W === 32 ? 4 : 6);
+    return '<img class="aptk-qrimg" src="' + qr.createDataURL(4, 0) + '" alt="QR code" style="width:' + Math.min(100, dots / (W === 32 ? 384 : 576) * 100) + '%;image-rendering:pixelated;margin:6px auto">';
+  } catch (e) { return '<span class="aptk-qr">QR</span>'; }
 }
 /* Catégories et articles du catalogue publié (couleurs, emojis, photos) */
 function thCatList() {
@@ -3731,12 +3942,13 @@ function vApparence(part) {
       '<div class="aprow"><div>' + fld('TVA incluse (%)', 'ticket.tauxTVA', tk.tauxTVA || '', '0 = ne pas afficher', 'number', ' min="0" max="30" step="0.5"') + '</div><div>' + sel('Séparateurs', 'ticket.separateur', TT.separateur, [['-', '- - - tirets'], ['.', '. . . points'], ['=', '= = = doubles'], ['*', '* * * étoiles'], ['~', '~ ~ ~ vagues']]) + '</div></div>' +
       h('Messages') + fld('Message d’en-tête', 'ticket.messageEntete', tk.messageEntete, 'Ex. Bienvenue chez nous !') +
       fld('Message de fin', 'ticket.merci', tk.merci != null ? tk.merci : THEME_DEF.ticket.merci) +
+      fld('Message libre (sous le message de fin, avant le QR code)', 'ticket.message', tk.message, 'Ex. Suivez-nous sur les réseaux sociaux') +
       fld('Message saisonnier', 'ticket.saison', tk.saison, 'Ex. Joyeuses fêtes !') +
       '<div class="aprow"><div>' + fld('Du (JJ/MM)', 'ticket.saisonDu', tk.saisonDu, '01/12') + '</div><div>' + fld('Au (JJ/MM)', 'ticket.saisonAu', tk.saisonAu, '31/12') + '</div></div>' +
       fld('Mention', 'ticket.mention', tk.mention != null ? tk.mention : THEME_DEF.ticket.mention) +
       h('QR code') + fld('Lien du QR code', 'ticket.qr', tk.qr, 'Ex. https://g.page/r/… (avis Google), site, Facebook') + fld('Texte sous le QR code', 'ticket.qrTexte', tk.qrTexte, 'Ex. Donnez-nous votre avis !') +
       h('Imprimante') + sel('Largeur du papier', 'ticket.papier', TT.papier, [['80', '80 mm (48 caractères)'], ['58', '58 mm (32 caractères)']]) +
-      '<p class="hint">Le QR code est dessiné par l’imprimante (aperçu : un carré « QR »). Le logo et la largeur sont repris par la caisse à sa prochaine relecture de l’apparence.</p>';
+      '<p class="hint">Le QR code de l’aperçu est dessiné comme sur le ticket (l’imprimante dessine le sien). Le logo et la largeur sont repris par la caisse à sa prochaine relecture de l’apparence.</p>';
   } else {
     var cats = thCatList(), ctr = [];
     if (t.fond && thContrast(t.fond, '#1C2219') < 4.5) ctr.push('le fond est trop foncé pour le texte');
@@ -4476,6 +4688,7 @@ function bghParse(path) {
   var label = name.replace(/\.json$/i, '').replace(/(\d{4})-?(\d{2})-?(\d{2})/, '').replace(/^ventes/i, '').replace(/[_\-]+/g, ' ').trim();
   var parts = path.split('/'), top = parts.length > 1 ? parts[0] : '', sub = parts.length > 2 ? parts.slice(1, -1).join('/') : '';
   if (top === 'soiree') label = label.replace(/\s+[a-z0-9]{3,8}$/i, '') || label;
+  if (top === 'sapin') sub = sub === 'ventes' ? '' : sub === '' ? 'ancien emplacement' : sub; // v55 : ventes Sapins rangées dans sapin/ventes/ (caisse v42)
   return { path: path, name: name, date: date, label: label || name, dir: sub, top: top };
 }
 function bghOpen() {
