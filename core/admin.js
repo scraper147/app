@@ -1,4 +1,4 @@
-/* caisse · admin · v21 — code commun à tous les amis */
+/* caisse · admin · v22 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 
 /* ================= Mode démo : serveur local à la place de GitHub =================
@@ -384,6 +384,22 @@ var FEATURES = [
   { id: 'options', nom: 'Modules en option', items: [
     { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas.', off: true } ] }
 ];
+/* Fonctionnalités de la Caisse Soirée (app de type soirée) */
+var FEATURES_SOIREE = [
+  { id: 'parties', nom: 'Parties de la caisse', items: [
+    { id: 'entrees', nom: 'Entrées', desc: 'Entrées payantes et tables VIP.' },
+    { id: 'tickets', nom: 'Tickets', desc: 'Cartes à cases (vente à la case ou selon un budget).' },
+    { id: 'boissons', nom: 'Boissons', desc: 'Commandes payées en cases.' },
+    { id: 'preventes', nom: 'Scan des préventes', desc: 'Bouton « Scanner une prévente » dans les Entrées.', req: 'entrees' } ] },
+  { id: 'paiement', nom: 'Paiement', items: [
+    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
+    { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
+  { id: 'historique', nom: 'Historique et envoi', items: [
+    { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
+    { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
+    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] }
+];
+if (SOIREE) FEATURES = FEATURES_SOIREE;
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
 var _featRaw = null, _featCfg = { f: {}, raccourciId: '' };
 function featCfg() {
@@ -391,17 +407,84 @@ function featCfg() {
   if (raw !== _featRaw) { _featRaw = raw; try { _featCfg = JSON.parse(raw) || {}; } catch (e) { _featCfg = {}; } if (!_featCfg.f) _featCfg.f = {}; }
   return _featCfg;
 }
-function featOwn(id) { var c = featCfg(), d = FEAT_DEF[id]; if (c.f[id] != null) return !!c.f[id]; return !(d && d.off); }
-function FEAT(id) {
-  var d = FEAT_DEF[id]; if (!featOwn(id)) return false;
-  if (d && d.req && !FEAT(d.req)) return false;
+/* Profils (Admin › Paramètres › Profils) : publiés dans config.json (profilsActifs, profils [{ id, nom, f, mdpSha }]).
+   « Par défaut » = réglage de Paramètres › Fonctionnalités. Chaque caisse retient le profil choisi (KP + app + '-profil'). */
+var PROF_KEY = KP + APP_ID + '-profil';
+function featProfiles() { var c = featCfg(); return c.profilsActifs && Array.isArray(c.profils) ? c.profils : []; }
+function profilChoix() { try { return JSON.parse(localStorage.getItem(PROF_KEY)) || null; } catch (e) { return null; } }
+function featProfileCur() { if (APP_ID === 'admin') return null; var ch = profilChoix(); if (!ch || ch.id === 'defaut') return null; return featProfiles().filter(function (p) { return p.id === ch.id; })[0] || null; }
+function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut'; }
+function featOwnIn(f, id) { var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
+function featOn(f, id) {
+  var d = FEAT_DEF[id]; if (!featOwnIn(f, id)) return false;
+  if (d && d.req && !featOn(f, d.req)) return false;
   if (id === 'raccourci' && !featCfg().raccourciId) return false;
   return true;
 }
+function featOwn(id) { var p = featProfileCur(); return featOwnIn(p ? p.f : featCfg().f, id); }
+/* Caisse : profil choisi sur la tablette. Admin : vrai si le profil par défaut OU un des profils l'utilise (menus de l'Admin). */
+function FEAT(id) {
+  if (APP_ID === 'admin') { var ps = featProfiles(); return featOn(featCfg().f, id) || ps.some(function (p) { return featOn(p.f, id); }); }
+  var p = featProfileCur(); return featOn(p ? p.f : featCfg().f, id);
+}
+/* Toutes les fonctionnalités, valeur explicite (profil par défaut ou profil) */
+function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) { o[id] = featOwnIn(f, id); }); return o; }
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '' };
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+    profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
+}
+/* config.json lu (caisses) → copie locale du réglage */
+function featFromFile(j) { return { f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+/* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
+function featFetch(onChange) {
+  if (navigator.onLine === false) return;
+  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      var cur = featCfg();
+      if (!j || j.format !== CONFIG_FMT) { if (!j && cur.version) { featSave({ f: {}, raccourciId: '' }); if (onChange) onChange(); } return; }
+      if (+j.version === cur.version) return;
+      featSave(featFromFile(j)); if (onChange) onChange();
+    }).catch(function () {});
+}
+/* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
+function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
+function profilValide() {
+  var ch = profilChoix(); if (!ch) return false; if (ch.id === 'defaut') return true;
+  var p = featProfiles().filter(function (x) { return x.id === ch.id; })[0];
+  return !!p && (p.mdpSha || '') === (ch.sha || '');
+}
+function profilSha(id, mdp) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode('caisse-profil:' + id + ':' + mdp)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+function profilCheck() { if (!profilsOn() || profilValide()) { var o = document.getElementById('caisse-profil'); if (o && !o.dataset.force) o.remove(); return; } profilScreen(); }
+function profilChange() { try { localStorage.removeItem(PROF_KEY); } catch (e) {} profilScreen(true); }
+function profilScreen(force) {
+  if (!document.body) { document.addEventListener('DOMContentLoaded', function () { profilScreen(force); }); return; }
+  var old = document.getElementById('caisse-profil'); if (old) old.remove();
+  var t = themeGet(), c = APP_ID === 'soiree' ? themeSoiree().entrees : t.couleur, ps = [{ id: 'defaut', nom: 'Par défaut' }].concat(featProfiles());
+  var d = document.createElement('div'); d.id = 'caisse-profil'; if (force) d.dataset.force = '1';
+  d.innerHTML = '<style>#caisse-profil{position:fixed;inset:0;z-index:99990;background:rgba(10,14,20,.88);display:grid;place-items:center;font-family:system-ui,-apple-system,\'Segoe UI\',Roboto,Arial,sans-serif;overflow:auto;padding:20px}' +
+    '#caisse-profil .box{background:#fff;color:#1A2230;border-radius:16px;padding:22px;width:min(520px,94vw);display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}#caisse-profil h2{margin:0 0 4px;font-size:22px}#caisse-profil p{margin:0;color:#586273;font-size:14px}' +
+    '#caisse-profil .pf{display:flex;flex-direction:column;gap:8px;border:2px solid #DCE1E8;border-radius:12px;padding:14px 16px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit}#caisse-profil .pf b{font-size:18px}#caisse-profil .pf small{color:#586273}' +
+    '#caisse-profil .pf.on{border-color:' + c + '}#caisse-profil input{font:inherit;font-size:17px;padding:10px;border:1px solid #C9D1DB;border-radius:10px}#caisse-profil .go{font:inherit;font-size:16px;font-weight:700;padding:10px;border:0;border-radius:10px;color:' + thInk(c) + ';background:' + c + ';cursor:pointer}#caisse-profil .err{color:#A33A2B;font-weight:600}</style>' +
+    '<div class="box"><h2>Choisir un profil</h2><p>Le profil choisi reste sur cet appareil. Pour en changer : menu ⋮ › Changer de profil.</p>' +
+    ps.map(function (p) { return '<div class="pf" data-pf="' + thEsc(p.id) + '" role="button" tabindex="0"><b>' + thEsc(p.nom) + (p.mdpSha ? ' 🔒' : '') + '</b>' + (p.id === 'defaut' ? '<small>Réglage général de l’app</small>' : '') + '</div>'; }).join('') + '</div>';
+  document.body.appendChild(d);
+  function choose(p, sha) { try { localStorage.setItem(PROF_KEY, JSON.stringify({ id: p.id, sha: sha || '' })); } catch (e) {} location.reload(); }
+  d.addEventListener('click', function (e) {
+    if (e.target.closest('input')) return;
+    var go = e.target.closest('.go'), card = e.target.closest('[data-pf]'); if (!card) return;
+    var p = ps.filter(function (x) { return x.id === card.getAttribute('data-pf'); })[0]; if (!p) return;
+    if (!p.mdpSha) { choose(p); return; }
+    if (!go) {
+      if (card.querySelector('input')) return;
+      d.querySelectorAll('.pf').forEach(function (x) { x.classList.remove('on'); var f = x.querySelector('form'); if (f) f.remove(); });
+      card.classList.add('on'); card.insertAdjacentHTML('beforeend', '<form><input type="password" placeholder="Mot de passe du profil" autocomplete="off" style="width:100%;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:8px;align-items:center"><button class="go" type="submit">Ouvrir</button><span class="err" hidden>Mot de passe incorrect.</span></div></form>');
+      var f = card.querySelector('form'), inp = f.querySelector('input'); setTimeout(function () { inp.focus(); }, 30);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); profilSha(p.id, inp.value).then(function (h) { if (h === p.mdpSha) choose(p, h); else { f.querySelector('.err').hidden = false; inp.select(); } }); });
+    }
+  });
 }
 function featSave(c) { try { localStorage.setItem(FEAT_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } }
 
@@ -1339,7 +1422,7 @@ var SUBS = {
 };
 var SUB = { bar: 'catalogue', chloro: 'catalogue', sapin: 'catalogue' };
 /* Anciennes adresses (#bilan, #catalogue, #stock) : renvoyées vers le nouveau menu */
-SUBS.parametres = [{ id: 'apparence', nom: 'Apparence de l’app', render: function () { renderParametres(); } }, { id: 'ticket', nom: 'Apparence du ticket', render: function () { renderParametres(); } }, { id: 'fonctionnalites', nom: 'Fonctionnalités', render: function () { renderParametres(); } }, { id: 'securite', nom: 'Sécurité', render: function () { renderParametres(); } }];
+SUBS.parametres = [{ id: 'apparence', nom: 'Apparence de l’app', render: function () { renderParametres(); } }, { id: 'ticket', nom: 'Apparence du ticket', render: function () { renderParametres(); } }, { id: 'fonctionnalites', nom: 'Fonctionnalités', render: function () { renderParametres(); } }, { id: 'profils', nom: 'Profils', render: function () { renderParametres(); } }, { id: 'securite', nom: 'Sécurité', render: function () { renderParametres(); } }];
 SUB.parametres = 'apparence';
 SUBS.chloro = [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderStock(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }];
 var SUBS_PAR_ALL = SUBS.parametres.slice();
@@ -1353,7 +1436,7 @@ function featApply() {
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
   MODULES = MODULES_ALL.filter(function (m) { return SOIREE ? m.id !== 'sapin' : m.id !== 'chloro'; });
-  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return !SOIREE || (x.id !== 'ticket' && x.id !== 'fonctionnalites'); });
+  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return !SOIREE || x.id !== 'ticket'; });
   if (!SUBS.parametres.some(function (x) { return x.id === SUB.parametres; })) SUB.parametres = 'apparence';
   if (MOD !== 'accueil' && !modById(MOD)) MOD = 'accueil';
 }
@@ -3459,7 +3542,7 @@ function renderParametres() {
   var P = SUB.parametres || 'apparence';
   var db = demoDb(), n = 0; Object.keys(db).forEach(function (r) { n += Object.keys(db[r]).length; });
   var used = 0; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(KP + '') === 0) used += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {}
-  document.getElementById('mod').innerHTML = '<div style="height:18px"></div><main>' + (P === 'apparence' ? vApparence('app') : P === 'ticket' ? vApparence('ticket') : P === 'fonctionnalites' ? vFeatures() : vSecuriteHead() +
+  document.getElementById('mod').innerHTML = '<div style="height:18px"></div><main>' + (P === 'apparence' ? vApparence('app') : P === 'ticket' ? vApparence('ticket') : P === 'fonctionnalites' ? vFeatures() : P === 'profils' ? vProfils() : vSecuriteHead() +
     (CLIENT.donnees === 'github' ? vConnexion() : '<section><h3>Données de démonstration</h3><p class="lead">Tout est rangé dans ce navigateur (aucun compte, aucun serveur). L’app Caisse ouverte sur ce même appareil voit le catalogue publié ici, et ses ventes arrivent dans le Bilan, le Stock et l’Historique.</p>' +
     '<p class="hint">' + n + ' fichier' + (n > 1 ? 's' : '') + ' sur le serveur de démonstration · ' + Math.round(used / 1024) + ' Ko utilisés.</p>' +
     (PAR.demoAsk ? '<div class="alert">' + (PAR.demoAsk === 'seed' ? 'Remplacer toutes les données par l’exemple ?' : 'Effacer toutes les données de démonstration (catalogue, ventes, stock, caisse) ?') + '</div>' : '') +
@@ -3725,10 +3808,10 @@ function vFeatures() {
   /* catalogue publié : serveur local (démo) ou dépôt GitHub de l'app (chargé à la demande, comme pour l'Apparence) */
   thLoadCats(); thCatList().forEach(function (k) { (k.produits || []).forEach(function (p) { if (k.actif !== false && p.actif !== false) prods.push({ id: p.id, t: k.nom + ' · ' + p.libelle }); }); });
   return '<section><h3>Fonctionnalités</h3><p class="lead">Choisissez ce que la caisse et l’Admin proposent. Chaque changement est <strong>publié</strong> dans le fichier de réglage <span class="mono">config.json</span>, à côté du catalogue : toutes les caisses le lisent à l’ouverture, toutes les 30 secondes, au retour sur l’app et via ⋮ › Vérifier le catalogue. Une option grisée dépend d’une autre, qui est coupée.</p>' +
-    '<p class="hint">' + featPubStatus() + '</p><p class="hint">' + featCount() + ' · <button class="btn sm" data-p="featAll">Tout activer</button> <button class="btn sm" data-p="featDefault">Réglages par défaut</button></p>' +
+    (featProfiles().length ? '<p class="hint">Ce réglage est celui du profil <strong>« Par défaut »</strong>. Les autres profils se règlent dans Paramètres › Profils.</p>' : '') + '<p class="hint">' + featPubStatus() + '</p><p class="hint">' + featCount() + ' · <button class="btn sm" data-p="featAll">Tout activer</button> <button class="btn sm" data-p="featDefault">Réglages par défaut</button></p>' +
     '<div class="featgrid">' + FEATURES.map(function (g) {
       return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.filter(function (it) { return it.id !== 'soiree'; }).map(function (it) {
-        var own = featOwn(it.id), dep = it.req && !FEAT(it.req), eff = FEAT(it.id);
+        var own = featOwnIn(cfg.f, it.id), dep = it.req && !featOn(cfg.f, it.req), eff = featOn(cfg.f, it.id);
         var extra = it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
         return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="feat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' +
           (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »</small>' : own && !eff && it.id === 'raccourci' ? '<small class="warnt">Choisissez l’article.</small>' : '') + '</span></label>' + (extra ? '<div style="padding:0 0 8px 30px">' + extra + '</div>' : '');
@@ -3741,12 +3824,13 @@ document.addEventListener('change', function (e) {
 /* Publication du réglage : config.json dans le dépôt de la caisse (à côté de catalogue.json), version + 1, avec le sha.
    Le réglage reste sur l'appareil (pending) tant que la publication n'a pas réussi. */
 var FEAT_PUB = { busy: false, timer: null };
+function featSnap(c) { return JSON.stringify([c.f, c.raccourciId || '', c.remiseCodeSha || '', !!c.profilsActifs, c.profils || []]); }
 function featChanged(c) { c.pending = true; c.err = null; featSave(c); render(); clearTimeout(FEAT_PUB.timer); FEAT_PUB.timer = setTimeout(featPublish, 600); }
 function featPublish() {
   if (FEAT_PUB.busy) { clearTimeout(FEAT_PUB.timer); FEAT_PUB.timer = setTimeout(featPublish, 800); return; }
   var c = featCfg(); if (!c.pending) return;
   FEAT_PUB.busy = true; render();
-  var url = '/repos/' + DEMO_CAT_REPO + '/contents/config.json', snap = JSON.stringify(c.f) + '|' + (c.raccourciId || '');
+  var url = '/repos/' + DEMO_CAT_REPO + '/contents/config.json', snap = featSnap(c);
   ghFetch(url, {}, getToken()).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
     .then(function (r) {
       var v = Math.max(r.json && +r.json.version || 0, c.version || 0) + 1, file = featFile(c, v), body = { message: 'Réglage des fonctionnalités v' + v + ' (Admin)', content: utf8b64(JSON.stringify(file, null, 1)) };
@@ -3755,7 +3839,7 @@ function featPublish() {
     })
     .then(function (file) {
       FEAT_PUB.busy = false; var n = featCfg(); n.version = file.version; n.publieLe = file.majLe; n.err = null;
-      if (JSON.stringify(n.f) + '|' + (n.raccourciId || '') === snap) n.pending = false; else featPublish.again = true; // modifié pendant l'envoi
+      if (featSnap(n) === snap) n.pending = false; else featPublish.again = true; // modifié pendant l'envoi
       featSave(n); render(); if (featPublish.again) { featPublish.again = false; featPublish(); }
     }, function (e) { FEAT_PUB.busy = false; var n = featCfg(); n.err = e && e.status === 0 ? 'Pas de réseau' : 'Erreur ' + (e && e.status || ''); featSave(n); render(); });
 }
@@ -3764,7 +3848,7 @@ function featSync() {
   var c = featCfg(); if (c.pending) { featPublish(); return; }
   ghFetch('/repos/' + DEMO_CAT_REPO + '/contents/config.json', {}, getToken()).then(function (j) {
     var f = JSON.parse(b64utf8(j.content)), cur = featCfg();
-    if (f.format === CONFIG_FMT && !cur.pending && +f.version > (cur.version || 0)) { featSave({ f: f.fonctionnalites || {}, raccourciId: f.raccourciId || '', remiseCodeSha: f.remiseCodeSha || '', remiseCodeLe: f.remiseCodeLe || '', version: +f.version, publieLe: f.majLe }); render(); }
+    if (f.format === CONFIG_FMT && !cur.pending && +f.version > (cur.version || 0)) { var nf = featFromFile(f); nf.publieLe = f.majLe; delete nf.majLe; featSave(nf); render(); }
   }, function () {});
 }
 window.addEventListener('online', function () { if (featCfg().pending) featPublish(); });
@@ -3794,7 +3878,76 @@ function vConnexion() {
     '<p class="hint">Dépôt : <span class="mono">' + esc(acc ? acc.depot : '—') + '</span>' + (acc && acc.le ? ' · appareil déverrouillé le ' + new Date(acc.le).toLocaleDateString('fr-BE') : '') + '</p>' +
     '<div class="cbtns"><button class="btn danger" data-p="caisseLock">Verrouiller cet appareil</button><a class="btn" href="' + RACINE + 'cle.html" target="_blank" rel="noopener">Préparer une nouvelle clé</a></div><p class="hint">Verrouiller retire l’accès de cet appareil ; la phrase de passe sera redemandée. Nouvelle clé : quand le jeton expire ou si la phrase de passe a fuité (envoyez-la à la personne qui gère votre compte).</p></section>';
 }
+/* ---------- Paramètres › Profils : plusieurs réglages de fonctionnalités, choisis au lancement de chaque caisse ---------- */
+var PRF = { d: null, del: null };
+function prfId(nom) { var b = (slug(nom || '') || 'profil').slice(0, 30), id = b, i = 2, ps = featCfg().profils || []; while (id === 'defaut' || ps.some(function (p) { return p.id === id && (!PRF.d || PRF.d.id !== id); })) id = b + '-' + (i++); return id; }
+function vFeatGrid(f) {
+  return '<div class="featgrid">' + FEATURES.map(function (g) {
+    return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.map(function (it) {
+      var own = featOwnIn(f, it.id), dep = it.req && !featOn(f, it.req);
+      return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="prfFeat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »</small>' : '') + '</span></label>';
+    }).join('') + '</div>';
+  }).join('') + '</div>';
+}
+function prfCount(f) { var n = 0, on = 0; FEATURES.forEach(function (g) { g.items.forEach(function (it) { n++; if (featOn(f, it.id)) on++; }); }); return on + ' / ' + n + ' fonctionnalités'; }
+function vProfils() {
+  var c = featCfg(), on = !!c.profilsActifs, ps = c.profils || [];
+  var head = '<section><h3>Profils</h3><p class="lead">Un profil est un réglage des fonctionnalités (par exemple « Bar » sans remises, « Responsable » avec tout). Au lancement, chaque ' + (SOIREE ? 'Caisse Soirée' : 'caisse') + ' demande quel profil utiliser et s’en souvient ; on en change par le menu ⋮ › Changer de profil. Un profil peut avoir un mot de passe.</p>' +
+    '<p class="hint">' + featPubStatus() + '</p>' +
+    '<label class="tog" style="margin-top:8px"><input type="checkbox" data-p="prfOn"' + (on ? ' checked' : '') + '> Utiliser plusieurs profils</label>' +
+    (on ? '' : '<p class="hint">Option coupée : un seul profil, « Par défaut » (Paramètres › Fonctionnalités).</p>') + '</section>';
+  if (!on) return head;
+  if (PRF.d) {
+    var d = PRF.d;
+    return head + '<section><h3>' + (d.isNew ? 'Nouveau profil' : 'Modifier le profil') + '</h3>' +
+      '<div class="aprow"><div><label class="fl">Nom du profil</label><input type="text" id="prfNom" value="' + esc(d.nom) + '" placeholder="Ex. Bar, Responsable, Bénévole"></div>' +
+      '<div><label class="fl">Mot de passe ' + (d.mdpSha ? '(défini)' : '(aucun)') + '</label><input type="password" id="prfMdp" autocomplete="new-password" value="' + esc(d.mdp || '') + '" placeholder="' + (d.mdpSha ? 'Laisser vide pour le garder' : 'Facultatif') + '"></div></div>' +
+      (d.mdpSha ? '<label class="tog"><input type="checkbox" id="prfMdpDel"' + (d.mdpDel ? ' checked' : '') + '> Retirer le mot de passe (le profil s’ouvrira directement)</label>' : '<p class="hint">Sans mot de passe, le profil s’ouvre directement.</p>') +
+      '<h4 class="aph">Fonctionnalités de ce profil</h4><p class="hint">' + prfCount(d.f) + ' · <button class="btn sm" data-p="prfFromDef">Copier le profil « Par défaut »</button> <button class="btn sm" data-p="prfStd">Réglages standard</button></p>' + vFeatGrid(d.f) +
+      '<div class="cbtns" style="margin-top:14px"><button class="btn" data-p="prfSave">Enregistrer le profil</button><button class="btn" data-p="prfCancel">Annuler</button></div>' +
+      '<p class="hint">Le mot de passe freine un usage non voulu ; ce n’est pas une protection forte (seule son empreinte est publiée).</p></section>';
+  }
+  return head + '<section><div class="aprow" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Profils de l’app (' + (ps.length + 1) + ')</h3><button class="btn" data-p="prfNew">+ Nouveau profil</button></div>' +
+    '<div class="featgrid">' +
+      '<div class="featg"><h4>Par défaut</h4><p class="hint">' + prfCount(c.f) + ' · sans mot de passe</p><div class="cbtns"><button class="btn sm" data-p="prfDefGo">Modifier (Fonctionnalités)</button></div></div>' +
+      ps.map(function (p) {
+        return '<div class="featg"><h4>' + esc(p.nom) + (p.mdpSha ? ' 🔒' : '') + '</h4><p class="hint">' + prfCount(p.f) + ' · ' + (p.mdpSha ? 'avec mot de passe' : 'sans mot de passe') + '</p>' +
+          (PRF.del === p.id ? '<div class="alert">Supprimer le profil « ' + esc(p.nom) + ' » ? Les caisses qui l’utilisent redemanderont un profil.</div><div class="cbtns"><button class="btn danger" data-p="prfDelGo" data-v="' + esc(p.id) + '">Oui, supprimer</button><button class="btn" data-p="prfDelNo">Annuler</button></div>'
+            : '<div class="cbtns"><button class="btn sm" data-p="prfEdit" data-v="' + esc(p.id) + '">Modifier</button><button class="btn sm danger" data-p="prfDel" data-v="' + esc(p.id) + '">Supprimer</button></div>') + '</div>';
+      }).join('') + '</div></section>';
+}
+function prfClick(act, el) {
+  var c = featCfg(), v = el.getAttribute('data-v');
+  if (act === 'prfOn') { c.profilsActifs = !!el.checked; if (!c.profils) c.profils = []; PRF.d = null; featChanged(c); return true; }
+  if (act === 'prfNew') { PRF.d = { isNew: true, id: '', nom: '', f: featFull(c.f), mdpSha: '' }; render(); return true; }
+  if (act === 'prfEdit') { var p = (c.profils || []).filter(function (x) { return x.id === v; })[0]; if (p) PRF.d = { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; render(); return true; }
+  if (act === 'prfCancel') { PRF.d = null; render(); return true; }
+  if (act === 'prfFeat') { if (PRF.d) { prfKeep(); PRF.d.f[v] = !!el.checked; render(); } return true; }
+  if (act === 'prfFromDef') { if (PRF.d) { prfKeep(); PRF.d.f = featFull(c.f); render(); } return true; }
+  if (act === 'prfStd') { if (PRF.d) { prfKeep(); PRF.d.f = featFull({}); render(); } return true; }
+  if (act === 'prfDefGo') { location.hash = '#parametres/fonctionnalites'; return true; }
+  if (act === 'prfDel') { PRF.del = v; render(); return true; }
+  if (act === 'prfDelNo') { PRF.del = null; render(); return true; }
+  if (act === 'prfDelGo') { c.profils = (c.profils || []).filter(function (x) { return x.id !== v; }); PRF.del = null; featChanged(c); toast('Profil supprimé'); return true; }
+  if (act === 'prfSave') {
+    prfKeep(); var d = PRF.d; if (!d) return true;
+    if (!d.nom.trim()) { toast('Donnez un nom au profil'); return true; }
+    if (/^par d[ée]faut$/i.test(d.nom.trim()) || (c.profils || []).some(function (x) { return x.id !== d.id && x.nom.trim().toLowerCase() === d.nom.trim().toLowerCase(); })) { toast('Ce nom de profil existe déjà'); return true; }
+    var id = d.id || prfId(d.nom), mdp = d.mdp || '', del = d.mdpDel;
+    (mdp ? profilSha(id, mdp) : Promise.resolve(del ? '' : d.mdpSha || '')).then(function (sha) {
+      var cc = featCfg(), list = (cc.profils || []).slice(), np = { id: id, nom: d.nom.trim(), f: featFull(d.f), mdpSha: sha }, i = list.map(function (x) { return x.id; }).indexOf(id);
+      if (i >= 0) list[i] = np; else list.push(np); cc.profils = list; PRF.d = null; featChanged(cc); toast('Profil « ' + np.nom + ' » enregistré');
+    });
+    return true;
+  }
+  return false;
+}
+/* valeurs tapées gardées quand l'écran est redessiné */
+document.addEventListener('input', function (e) { var t = e.target; if (PRF.d && t && (t.id === 'prfNom' || t.id === 'prfMdp')) prfKeep(); });
+document.addEventListener('change', function (e) { if (PRF.d && e.target && e.target.id === 'prfMdpDel') prfKeep(); });
+function prfKeep() { var d = PRF.d; if (!d) return; var n = document.getElementById('prfNom'), m = document.getElementById('prfMdp'), x = document.getElementById('prfMdpDel'); if (n) d.nom = n.value; if (m) d.mdp = m.value; if (x) d.mdpDel = x.checked; }
 function demoParClick(act, el) {
+  if (prfClick(act, el)) return true;
   if (act === 'caisseLock') { caisseLock(); return true; }
   if (act === 'rcSave') {
     var r1 = (document.getElementById('rc1') || {}).value || '', r2 = (document.getElementById('rc2') || {}).value || '';

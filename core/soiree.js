@@ -1,4 +1,4 @@
-/* caisse · soiree · v21 — code commun à tous les amis */
+/* caisse · soiree · v22 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div id=\"camhold\" style=\"display:none\"><video id=\"cam\" playsinline muted autoplay></video></div>\n<input id=\"plistfile\" type=\"file\" multiple style=\"display:none\">\n<input id=\"importfile\" type=\"file\" accept=\".json,application/json\" multiple style=\"display:none\">\n");
 
 /* ================= Mode démo : serveur local à la place de GitHub =================
@@ -384,6 +384,22 @@ var FEATURES = [
   { id: 'options', nom: 'Modules en option', items: [
     { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas.', off: true } ] }
 ];
+/* Fonctionnalités de la Caisse Soirée (app de type soirée) */
+var FEATURES_SOIREE = [
+  { id: 'parties', nom: 'Parties de la caisse', items: [
+    { id: 'entrees', nom: 'Entrées', desc: 'Entrées payantes et tables VIP.' },
+    { id: 'tickets', nom: 'Tickets', desc: 'Cartes à cases (vente à la case ou selon un budget).' },
+    { id: 'boissons', nom: 'Boissons', desc: 'Commandes payées en cases.' },
+    { id: 'preventes', nom: 'Scan des préventes', desc: 'Bouton « Scanner une prévente » dans les Entrées.', req: 'entrees' } ] },
+  { id: 'paiement', nom: 'Paiement', items: [
+    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
+    { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
+  { id: 'historique', nom: 'Historique et envoi', items: [
+    { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
+    { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
+    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] }
+];
+if (SOIREE) FEATURES = FEATURES_SOIREE;
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
 var _featRaw = null, _featCfg = { f: {}, raccourciId: '' };
 function featCfg() {
@@ -391,17 +407,84 @@ function featCfg() {
   if (raw !== _featRaw) { _featRaw = raw; try { _featCfg = JSON.parse(raw) || {}; } catch (e) { _featCfg = {}; } if (!_featCfg.f) _featCfg.f = {}; }
   return _featCfg;
 }
-function featOwn(id) { var c = featCfg(), d = FEAT_DEF[id]; if (c.f[id] != null) return !!c.f[id]; return !(d && d.off); }
-function FEAT(id) {
-  var d = FEAT_DEF[id]; if (!featOwn(id)) return false;
-  if (d && d.req && !FEAT(d.req)) return false;
+/* Profils (Admin › Paramètres › Profils) : publiés dans config.json (profilsActifs, profils [{ id, nom, f, mdpSha }]).
+   « Par défaut » = réglage de Paramètres › Fonctionnalités. Chaque caisse retient le profil choisi (KP + app + '-profil'). */
+var PROF_KEY = KP + APP_ID + '-profil';
+function featProfiles() { var c = featCfg(); return c.profilsActifs && Array.isArray(c.profils) ? c.profils : []; }
+function profilChoix() { try { return JSON.parse(localStorage.getItem(PROF_KEY)) || null; } catch (e) { return null; } }
+function featProfileCur() { if (APP_ID === 'admin') return null; var ch = profilChoix(); if (!ch || ch.id === 'defaut') return null; return featProfiles().filter(function (p) { return p.id === ch.id; })[0] || null; }
+function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut'; }
+function featOwnIn(f, id) { var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
+function featOn(f, id) {
+  var d = FEAT_DEF[id]; if (!featOwnIn(f, id)) return false;
+  if (d && d.req && !featOn(f, d.req)) return false;
   if (id === 'raccourci' && !featCfg().raccourciId) return false;
   return true;
 }
+function featOwn(id) { var p = featProfileCur(); return featOwnIn(p ? p.f : featCfg().f, id); }
+/* Caisse : profil choisi sur la tablette. Admin : vrai si le profil par défaut OU un des profils l'utilise (menus de l'Admin). */
+function FEAT(id) {
+  if (APP_ID === 'admin') { var ps = featProfiles(); return featOn(featCfg().f, id) || ps.some(function (p) { return featOn(p.f, id); }); }
+  var p = featProfileCur(); return featOn(p ? p.f : featCfg().f, id);
+}
+/* Toutes les fonctionnalités, valeur explicite (profil par défaut ou profil) */
+function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) { o[id] = featOwnIn(f, id); }); return o; }
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '' };
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+    profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
+}
+/* config.json lu (caisses) → copie locale du réglage */
+function featFromFile(j) { return { f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+/* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
+function featFetch(onChange) {
+  if (navigator.onLine === false) return;
+  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      var cur = featCfg();
+      if (!j || j.format !== CONFIG_FMT) { if (!j && cur.version) { featSave({ f: {}, raccourciId: '' }); if (onChange) onChange(); } return; }
+      if (+j.version === cur.version) return;
+      featSave(featFromFile(j)); if (onChange) onChange();
+    }).catch(function () {});
+}
+/* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
+function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
+function profilValide() {
+  var ch = profilChoix(); if (!ch) return false; if (ch.id === 'defaut') return true;
+  var p = featProfiles().filter(function (x) { return x.id === ch.id; })[0];
+  return !!p && (p.mdpSha || '') === (ch.sha || '');
+}
+function profilSha(id, mdp) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode('caisse-profil:' + id + ':' + mdp)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+function profilCheck() { if (!profilsOn() || profilValide()) { var o = document.getElementById('caisse-profil'); if (o && !o.dataset.force) o.remove(); return; } profilScreen(); }
+function profilChange() { try { localStorage.removeItem(PROF_KEY); } catch (e) {} profilScreen(true); }
+function profilScreen(force) {
+  if (!document.body) { document.addEventListener('DOMContentLoaded', function () { profilScreen(force); }); return; }
+  var old = document.getElementById('caisse-profil'); if (old) old.remove();
+  var t = themeGet(), c = APP_ID === 'soiree' ? themeSoiree().entrees : t.couleur, ps = [{ id: 'defaut', nom: 'Par défaut' }].concat(featProfiles());
+  var d = document.createElement('div'); d.id = 'caisse-profil'; if (force) d.dataset.force = '1';
+  d.innerHTML = '<style>#caisse-profil{position:fixed;inset:0;z-index:99990;background:rgba(10,14,20,.88);display:grid;place-items:center;font-family:system-ui,-apple-system,\'Segoe UI\',Roboto,Arial,sans-serif;overflow:auto;padding:20px}' +
+    '#caisse-profil .box{background:#fff;color:#1A2230;border-radius:16px;padding:22px;width:min(520px,94vw);display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}#caisse-profil h2{margin:0 0 4px;font-size:22px}#caisse-profil p{margin:0;color:#586273;font-size:14px}' +
+    '#caisse-profil .pf{display:flex;flex-direction:column;gap:8px;border:2px solid #DCE1E8;border-radius:12px;padding:14px 16px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit}#caisse-profil .pf b{font-size:18px}#caisse-profil .pf small{color:#586273}' +
+    '#caisse-profil .pf.on{border-color:' + c + '}#caisse-profil input{font:inherit;font-size:17px;padding:10px;border:1px solid #C9D1DB;border-radius:10px}#caisse-profil .go{font:inherit;font-size:16px;font-weight:700;padding:10px;border:0;border-radius:10px;color:' + thInk(c) + ';background:' + c + ';cursor:pointer}#caisse-profil .err{color:#A33A2B;font-weight:600}</style>' +
+    '<div class="box"><h2>Choisir un profil</h2><p>Le profil choisi reste sur cet appareil. Pour en changer : menu ⋮ › Changer de profil.</p>' +
+    ps.map(function (p) { return '<div class="pf" data-pf="' + thEsc(p.id) + '" role="button" tabindex="0"><b>' + thEsc(p.nom) + (p.mdpSha ? ' 🔒' : '') + '</b>' + (p.id === 'defaut' ? '<small>Réglage général de l’app</small>' : '') + '</div>'; }).join('') + '</div>';
+  document.body.appendChild(d);
+  function choose(p, sha) { try { localStorage.setItem(PROF_KEY, JSON.stringify({ id: p.id, sha: sha || '' })); } catch (e) {} location.reload(); }
+  d.addEventListener('click', function (e) {
+    if (e.target.closest('input')) return;
+    var go = e.target.closest('.go'), card = e.target.closest('[data-pf]'); if (!card) return;
+    var p = ps.filter(function (x) { return x.id === card.getAttribute('data-pf'); })[0]; if (!p) return;
+    if (!p.mdpSha) { choose(p); return; }
+    if (!go) {
+      if (card.querySelector('input')) return;
+      d.querySelectorAll('.pf').forEach(function (x) { x.classList.remove('on'); var f = x.querySelector('form'); if (f) f.remove(); });
+      card.classList.add('on'); card.insertAdjacentHTML('beforeend', '<form><input type="password" placeholder="Mot de passe du profil" autocomplete="off" style="width:100%;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:8px;align-items:center"><button class="go" type="submit">Ouvrir</button><span class="err" hidden>Mot de passe incorrect.</span></div></form>');
+      var f = card.querySelector('form'), inp = f.querySelector('input'); setTimeout(function () { inp.focus(); }, 30);
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); profilSha(p.id, inp.value).then(function (h) { if (h === p.mdpSha) choose(p, h); else { f.querySelector('.err').hidden = false; inp.select(); } }); });
+    }
+  });
 }
 function featSave(c) { try { localStorage.setItem(FEAT_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } }
 
@@ -590,7 +673,7 @@ var LOGO_S = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcv
 /* Catalogue intégré : utilisé tant que catalogue.json n'a pas pu être chargé (premier lancement sans réseau, aperçu). */
 var DEFAULT_CAT = JSON.parse(JSON.stringify(DEMO_SOIREE_CAT)); // catalogue intégré de démonstration
 
-var APP_VERSION = 'v21'; // = numéro du cache dans sw.js
+var APP_VERSION = 'v22'; // = numéro du cache dans sw.js
 var CAT_KEY = STORE_KEY + '-catalogue';
 var DEV_KEY = STORE_KEY + '-appareil';
 var FORMAT_CAT = 'chlorophylle-caisse/catalogue';
@@ -892,8 +975,9 @@ function recordPrevente(code, anomalie, n) {
 var TEST_EFFACER_PREVENTES = true;
 function countQ() { var n = 0; Object.keys(S.nights).forEach(function (d) { (S.nights[d] || []).forEach(function (r) { if (isQ(r)) n++; }); }); return n; }
 var A = {
+  profilChange: function () { S.menu = false; profilChange(); },
   catRetry: function () { loadSiteCatalogue(true); },
-  open: function (c) { if (catBlocked()) { toast('Vente bloquée : catalogue de la soirée pas encore chargé'); loadSiteCatalogue(false); return; } S.caisse = c; S.screen = 'pos'; S.tab = 'caisse'; S.menu = false; S.cartOpen = false; persist(); },
+  open: function (c) { if (!FEAT(c)) { toast('Partie désactivée pour ce profil'); return; } if (catBlocked()) { toast('Vente bloquée : catalogue de la soirée pas encore chargé'); loadSiteCatalogue(false); return; } S.caisse = c; S.screen = 'pos'; S.tab = 'caisse'; S.menu = false; S.cartOpen = false; persist(); },
   caisse: function (c) { S.caisse = c; S.tab = S.tab === 'hist' ? 'hist' : 'caisse'; S.cartOpen = false; S.menu = false; S.histNight = null; persist(); },
   goHome: function () { S.screen = 'home'; S.menu = false; if (S.siteUpdate && !S.modal) { S.importing = S.siteUpdate; S.modal = 'import'; } },
   tab: function (t) { S.tab = t; S.menu = false; S.cartOpen = false; S.histNight = null; },
@@ -1204,7 +1288,7 @@ function nightsToSend() {
   return Object.keys(S.nights).filter(function (n) { return S.nights[n] && S.nights[n].length && GH.sig[n] !== nightSig(n); }).sort();
 }
 function autoSchedule(delay) { if (!ghConfigured()) return; clearTimeout(AUTO.timer); AUTO.timer = setTimeout(autoSync, delay); }
-async function autoSync() {
+async function autoSync() { if (!FEAT('envoiAuto')) return;
   if (!ghReady() || S.ghBusy || navigator.onLine === false) return;
   var todo = nightsToSend(); if (!todo.length) return;
   var wait = AUTO.last + AUTO_MIN_INTERVALLE - Date.now();
@@ -1468,6 +1552,7 @@ function vHome() {
         '<div style="display:flex;flex-direction:column;gap:6px"><span class="t">' + CAISSES[c].nom + '</span><span class="k">' + k[c] + '</span></div></button>';
     }).join('') + '</div>' +
     '<div class="homelinks"><span class="sub">App ' + APP_VERSION + ' · ' + esc(catalogueLabel(CATALOGUE)) + '</span>' +
+      (profilsOn() ? '<button class="btn-link" data-a="profilChange">Profil : ' + esc(profilNom()) + '</button>' : '') +
       '<button class="btn-link" data-a="device">Nom de l’appareil</button>' +
       (ghConfigured() ? '<button class="btn-link" data-a="openGh">Envoi des ventes</button>' : '') +
       '</div>' +
@@ -1709,6 +1794,7 @@ function vMenu() {
       /* TEST UNIQUEMENT : à retirer avant la soirée (TEST_EFFACER_PREVENTES = false) */
       (TEST_EFFACER_PREVENTES ? tile('testDelQ', I.qr, 'TEST · Effacer les préventes', plural(countQ(), 'prévente') + ' scannée' + (countQ() > 1 ? 's' : '') + ' sur l\u2019appareil') : '') +
       tile('device', I.tablet, 'Nom de l’appareil', devName()) +
+      (profilsOn() ? tile('profilChange', I.refresh, 'Changer de profil', 'Profil : ' + esc(profilNom())) : '') +
       tile('goHome', I.home, 'Accueil', 'Choisir une autre caisse') + '</div>' +
     '<div class="meta">' + esc(catalogueLabel(CATALOGUE)) + ' · appareil ' + esc(DEV.id) + '</div></div>';
 }
@@ -1919,6 +2005,18 @@ function vImport() {
 
 /* ---------- Rendu ---------- */
 var app = document.getElementById('app');
+/* Fonctionnalités du profil : parties, préventes, paiements, annulation, export (boutons retirés après chaque affichage) */
+var SOIR_ACTIONS = { scan: 'preventes', scanManual: 'preventes', askCancel: 'annulation', download: 'export', csv: 'export', mode: function (v) { return v === 'bc' ? FEAT('bancontact') : v === 'mix' ? FEAT('mixte') : true; } };
+function soirPrune(root) {
+  if (S.screen === 'pos' && S.caisse && !FEAT(S.caisse)) { S.screen = 'home'; S.caisse = null; persist(); render(); return true; }
+  root.querySelectorAll('[data-a="open"][data-v]').forEach(function (el) { if (!FEAT(el.getAttribute('data-v'))) el.remove(); });
+  root.querySelectorAll('[data-a]').forEach(function (el) { var r = SOIR_ACTIONS[el.getAttribute('data-a')]; if (r && !(typeof r === 'function' ? r(el.getAttribute('data-v')) : FEAT(r))) el.remove(); });
+  return false;
+}
+setTimeout(function () { featFetch(function () { profilCheck(); render(); }); }, 600);
+setInterval(function () { if (document.visibilityState !== 'hidden') featFetch(function () { profilCheck(); render(); }); }, 30000);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') featFetch(function () { profilCheck(); render(); }); });
+setTimeout(profilCheck, 0);
 setTimeout(function () { themeCheck(function () { render(); }); }, 500);
 setInterval(function () { if (document.visibilityState !== 'hidden') themeCheck(function () { render(); }); }, 30000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') themeCheck(function () { render(); }); });
@@ -1931,6 +2029,7 @@ function render() {
   if (S.modal && M[S.modal]) html += M[S.modal]();
   if (S.toast) html += '<div class="toast">' + esc(S.toast) + '</div>';
   app.innerHTML = html;
+  if (soirPrune(app)) return;
   var slot = app.querySelector('#camslot');
   if (slot) { slot.appendChild(VIDEO); if (VIDEO.srcObject) VIDEO.play().catch(function () {}); }
   if (f) { var el = app.querySelector('[data-f="' + f + '"]'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
