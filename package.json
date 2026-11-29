@@ -1,0 +1,15 @@
+{
+  "name": "caisse-dev",
+  "private": true,
+  "description": "Sources du produit « caisse » (scraper147/app) : build, tests",
+  "scripts": {
+    "build": "python3 build/build.py && node build/icons.js",
+    "serve": "cd out && python3 -m http.server 8765",
+    "test:github": "node build/gh_test.js",
+    "test:soiree": "node tests/soiree_admin.js && node tests/soiree_couleurs.js",
+    "test:simple": "node tests/simple_admin.js",
+    "test:profils": "node tests/profils.js",
+    "zip": "sh build/mkzip.sh"
+  },
+  "devDependencies": { "playwright": "^1.48.0" }
+}

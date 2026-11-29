@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1280,height:800}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const B='http://localhost:8765/app/demo-soiree/';
+await p.goto(B+'admin/#parametres/apparence');await p.waitForTimeout(1200);
+console.log('sections',await p.$$eval('.aph',e=>e.map(x=>x.textContent).join(' | ')));
+const setc=async(path,v)=>p.$eval('[data-ap="'+path+'"]',(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));},v);
+await setc('soiree.entrees','#e63946');await setc('soiree.tickets','#2a9d8f');await setc('soiree.boissons','#9b5de5');await p.waitForTimeout(300);await setc('soiree.fond','#1b1030');
+await p.waitForTimeout(3500);await p.screenshot({path:require('path').join(require('os').tmpdir(),'ap.png')});
+const s=await ctx.newPage();s.on('pageerror',e=>errs.push(e.message));await s.goto(B+'soiree/');await s.waitForTimeout(3000);await s.screenshot({path:require('path').join(require('os').tmpdir(),'so3.png')});
+await s.click('[data-a="open"][data-v="boissons"]');await s.waitForTimeout(700);await s.screenshot({path:require('path').join(require('os').tmpdir(),'so4.png')});
+console.log(errs.join('\n')||'no errors');await b.close();})();
