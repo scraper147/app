@@ -1,4 +1,4 @@
-/* caisse · admin · v25 — code commun à tous les amis */
+/* caisse · admin · v26 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -4100,11 +4100,15 @@ function vApPreview(part) {
 }
 /* Catégories et articles du catalogue publié (couleurs, emojis, photos) */
 function thCatList() {
-  try { var cj = JSON.parse((demoDb()[DEMO_CAT_REPO] || {})['catalogue.json'].text); if (cj && cj.categories) return cj.categories.filter(function (k) { return k.actif !== false; }); } catch (e) {}
-  return (typeof CAT !== 'undefined' && CAT && CAT.repo === DEMO_CAT_REPO && CAT.data && CAT.data.categories) ? CAT.data.categories : (TH_CATS || []);
+  /* mode GitHub : jamais le serveur local de démo (il peut garder un ancien catalogue d'avant le passage en GitHub) */
+  if (CLIENT.donnees !== 'github') { try { var cj = JSON.parse((demoDb()[DEMO_CAT_REPO] || {})['catalogue.json'].text); if (cj && cj.categories) return cj.categories.filter(function (k) { return k.actif !== false; }); } catch (e) {} }
+  var list = (typeof CAT !== 'undefined' && CAT && CAT.repo === DEMO_CAT_REPO && CAT.data && CAT.data.categories) ? CAT.data.categories : (TH_CATS || []);
+  return list.filter(function (k) { return k.actif !== false; });
 }
 var TH_CATS = null;
-function thLoadCats() { if (CLIENT.donnees !== 'github' || TH_CATS) return; TH_CATS = []; ghGetCatalogue(DEMO_CAT_REPO, getToken()).then(function (r) { TH_CATS = r.json && r.json.categories ? r.json.categories : []; if (MOD === 'parametres') render(); }, function () {}); }
+var TH_CATS_AT = 0;
+/* catalogue publié relu dans le dépôt (au plus toutes les 20 s, et à chaque « Actualiser ») */
+function thLoadCats(force) { if (CLIENT.donnees !== 'github' || (!force && TH_CATS && Date.now() - TH_CATS_AT < 20000)) return; TH_CATS_AT = Date.now(); if (!TH_CATS) TH_CATS = []; ghGetCatalogue(DEMO_CAT_REPO, getToken()).then(function (r) { TH_CATS = r.json && r.json.categories ? r.json.categories : []; if (MOD === 'parametres') render(); }, function () {}); }
 var TH_EMO = null, TH_EMOJIS = [
   ['Boissons', '☕ 🍵 🧃 🥤 🧋 🍺 🍻 🍷 🥂 🍾 🍸 🍹 🥃 🧉 💧 🥛'],
   ['Nourriture', '🍔 🍟 🌭 🍕 🥪 🌮 🥙 🥗 🍝 🍜 🍲 🍛 🍗 🍖 🥩 🧀 🥚 🥐 🥖 🍞 🥨 🧇 🥞 🍳'],
@@ -4223,7 +4227,7 @@ function vFeatures() {
     '<div class="featgrid">' + FEATURES.map(function (g) {
       return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.filter(function (it) { return it.id !== 'soiree'; }).map(function (it) {
         var own = featOwnIn(cfg.f, it.id), dep = it.req && !featOn(cfg.f, it.req), eff = featOn(cfg.f, it.id);
-        var extra = it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
+        var extra = it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
         return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="feat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' +
           (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »</small>' : own && !eff && it.id === 'raccourci' ? '<small class="warnt">Choisissez l’article.</small>' : '') + '</span></label>' + (extra ? '<div style="padding:0 0 8px 30px">' + extra + '</div>' : '');
       }).join('') + '</div>';
@@ -4359,6 +4363,7 @@ document.addEventListener('change', function (e) { if (PRF.d && e.target && e.ta
 function prfKeep() { var d = PRF.d; if (!d) return; var n = document.getElementById('prfNom'), m = document.getElementById('prfMdp'), x = document.getElementById('prfMdpDel'); if (n) d.nom = n.value; if (m) d.mdp = m.value; if (x) d.mdpDel = x.checked; }
 function demoParClick(act, el) {
   if (prfClick(act, el)) return true;
+  if (act === 'catRefresh') { if (typeof CAT !== 'undefined' && CAT && CAT.repo === DEMO_CAT_REPO) CAT.data = null; TH_CATS = null; if (CLIENT.donnees === 'github') thLoadCats(true); else render(); toast('Catalogue relu'); return true; }
   if (act === 'caisseLock') { caisseLock(); return true; }
   if (act === 'rcSave') {
     var r1 = (document.getElementById('rc1') || {}).value || '', r2 = (document.getElementById('rc2') || {}).value || '';
