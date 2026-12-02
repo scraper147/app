@@ -1,4 +1,4 @@
-/* caisse · soiree · v29 — code commun à tous les amis */
+/* caisse · soiree · v30 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div id=\"camhold\" style=\"display:none\"><video id=\"cam\" playsinline muted autoplay></video></div>\n<input id=\"plistfile\" type=\"file\" multiple style=\"display:none\">\n<input id=\"importfile\" type=\"file\" accept=\".json,application/json\" multiple style=\"display:none\">\n");
 
 /* ================= Socle commun des apps (Caisse, Caisse Soirée, Admin) =================
@@ -40,8 +40,18 @@ document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div i
 var CLIENT = window.CLIENT || { id: '_', donnees: 'github' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
-var SOIREE = CLIENT.type === 'soiree'; // caisse complexe : Caisse Soirée + Admin de la soirée (pas de caisse simple)
 var APP_ID = window.APP_ID || (/\/admin\//.test(location.pathname) ? 'admin' : /\/soiree\//.test(location.pathname) ? 'soiree' : 'caisse');
+/* v30 : un seul type d'app. Le « mode de paiement au bar » (Admin › Catalogue, publié dans config.json : modeBar) choisit l'écran :
+   'argent' = Caisse (articles en €), 'cases' ou 'jetons' = Caisse Soirée (Entrées, Cases/Jetons, Boissons). Copie sur l'appareil : KP + 'modeBar'
+   (lue par core/start.js avant de charger le code). Sans réglage : ancienne app « soirée » → cases, sinon argent. */
+var MODE_KEY = KP + 'modeBar';
+function modeBar() { var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (e) {} return ['argent', 'cases', 'jetons'].indexOf(m) >= 0 ? m : (CLIENT.type === 'soiree' ? 'cases' : 'argent'); }
+function modeSet(m) {
+  if (['argent', 'cases', 'jetons'].indexOf(m) < 0) return;
+  var was = modeBar(); try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
+  if ((was === 'argent') !== (m === 'argent') && (APP_ID !== 'admin' || window.ADMIN_MODE_RELOAD !== false)) setTimeout(function () { location.reload(); }, 50);
+}
+var SOIREE = APP_ID === 'admin' ? modeBar() !== 'argent' : APP_ID === 'soiree'; // écran Soirée (cases ou jetons) / Admin de la soirée
 var DEPOT_CAISSE = 'depot/caisse', DEPOT_VENTES = 'depot/ventes'; // dépôts « virtuels » des apps → dossiers du dépôt privé du client (GH_MAP)
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
 var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
@@ -259,12 +269,12 @@ function FEAT(id) {
 function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) { o[id] = featOwnIn(f, id); }); return o; }
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
-  var f = {}, d0 = FEAT_DEF; Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { return { f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); return { modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -507,7 +517,7 @@ var LOGO_S = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcv
 /* Catalogue intégré : utilisé tant que catalogue.json n'a pas pu être chargé (premier lancement sans réseau, aperçu). */
 var DEFAULT_CAT = JSON.parse(JSON.stringify(SOIREE_CAT_VIDE)); // catalogue de secours : vente bloquée tant que le catalogue publié n'est pas chargé
 
-var APP_VERSION = 'v29'; // = numéro du cache dans sw.js
+var APP_VERSION = 'v30'; // = numéro du cache dans sw.js
 var CAT_KEY = STORE_KEY + '-catalogue';
 var DEV_KEY = STORE_KEY + '-appareil';
 var FORMAT_CAT = 'chlorophylle-caisse/catalogue';

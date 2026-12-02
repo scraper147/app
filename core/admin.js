@@ -1,4 +1,4 @@
-/* caisse · admin · v29 — code commun à tous les amis */
+/* caisse · admin · v30 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -46,8 +46,18 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 var CLIENT = window.CLIENT || { id: '_', donnees: 'github' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
-var SOIREE = CLIENT.type === 'soiree'; // caisse complexe : Caisse Soirée + Admin de la soirée (pas de caisse simple)
 var APP_ID = window.APP_ID || (/\/admin\//.test(location.pathname) ? 'admin' : /\/soiree\//.test(location.pathname) ? 'soiree' : 'caisse');
+/* v30 : un seul type d'app. Le « mode de paiement au bar » (Admin › Catalogue, publié dans config.json : modeBar) choisit l'écran :
+   'argent' = Caisse (articles en €), 'cases' ou 'jetons' = Caisse Soirée (Entrées, Cases/Jetons, Boissons). Copie sur l'appareil : KP + 'modeBar'
+   (lue par core/start.js avant de charger le code). Sans réglage : ancienne app « soirée » → cases, sinon argent. */
+var MODE_KEY = KP + 'modeBar';
+function modeBar() { var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (e) {} return ['argent', 'cases', 'jetons'].indexOf(m) >= 0 ? m : (CLIENT.type === 'soiree' ? 'cases' : 'argent'); }
+function modeSet(m) {
+  if (['argent', 'cases', 'jetons'].indexOf(m) < 0) return;
+  var was = modeBar(); try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
+  if ((was === 'argent') !== (m === 'argent') && (APP_ID !== 'admin' || window.ADMIN_MODE_RELOAD !== false)) setTimeout(function () { location.reload(); }, 50);
+}
+var SOIREE = APP_ID === 'admin' ? modeBar() !== 'argent' : APP_ID === 'soiree'; // écran Soirée (cases ou jetons) / Admin de la soirée
 var DEPOT_CAISSE = 'depot/caisse', DEPOT_VENTES = 'depot/ventes'; // dépôts « virtuels » des apps → dossiers du dépôt privé du client (GH_MAP)
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
 var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
@@ -265,12 +275,12 @@ function FEAT(id) {
 function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) { o[id] = featOwnIn(f, id); }); return o; }
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
-  var f = {}, d0 = FEAT_DEF; Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { return { f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); return { modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -1320,7 +1330,7 @@ function adminSide() {
     '@media (max-width:900px){body{padding-left:0}#aside{transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.35)}body.asopen #aside{transform:none}body.asopen #asback{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.35)}' +
     '#aside .ah{padding-left:62px;min-height:42px}#asbtn{display:flex;position:fixed;left:10px;top:10px;z-index:61;width:42px;height:42px;border-radius:10px;border:1px solid var(--band-line);background:var(--band);color:var(--band-ink,#EEF2F7);font-size:22px;align-items:center;justify-content:center;cursor:pointer}.shell .brand{margin-left:48px}}</style>';
   var html = css + '<div id="asback"></div><button id="asbtn" aria-label="Apps du client">☰</button><nav id="aside" aria-label="Apps du client"><div class="ah">' + (CLIENT.logoClient ? '<img src="' + CLIENT.logoClient + '" alt="">' : '') + '<b>' + esc(CLIENT.nomClient || '') + '</b></div><div class="al">Apps</div>' +
-    (apps.length ? apps.map(function (x) { return '<a class="ap' + (x.id === CLIENT.id ? ' on' : '') + '" href="' + here + '?app=' + encodeURIComponent(x.id) + (x.id === CLIENT.id ? hash : '') + '"><b>' + esc(x.nom || x.id) + '</b><small>' + (x.type === 'soiree' ? 'Caisse Soirée' : 'Caisse') + ' · ' + esc(x.id) + '</small></a>'; }).join('')
+    (apps.length ? apps.map(function (x) { return '<a class="ap' + (x.id === CLIENT.id ? ' on' : '') + '" href="' + here + '?app=' + encodeURIComponent(x.id) + (x.id === CLIENT.id ? hash : '') + '"><b>' + esc(x.nom || x.id) + '</b><small>' + 'Caisse · ' + esc(x.id) + '</small></a>'; }).join('')
       : '<p style="padding:0 16px;opacity:.8;font-size:14px">Aucune app pour l’instant : elles se créent dans le SuperAdmin.</p>') +
     '<div class="af"><a href="../">Page du client</a></div></nav>';
   document.body.insertAdjacentHTML('beforeend', html);
@@ -3582,7 +3592,7 @@ function renderCatalogue() {
     (unlocked ? '<button class="pick" id="pubBtn" data-c="askPublish"' + (canPub ? '' : ' disabled') + '>Publier la version ' + nextVersion() + '</button>'
       : '<button class="pick" data-a="go" data-v="parametres">Déverrouiller la publication</button>') + '</div></div></div>';
   if (!CAT.data) { el.innerHTML = band + '<main><section><p class="empty">Chargement du catalogue…</p></section></main>' + vToast(); return; }
-  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + (isSoiree(CAT.data) ? vSoireeTop() : vPdv()) + CAT.data.categories.map(vCategory).join('') +
+  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vPdv()) + CAT.data.categories.map(vCategory).join('') +
     '<div class="addcat"><button class="btn" data-c="catAdd">+ Ajouter une catégorie</button>' + (dirty() ? '<button class="btn" data-c="askRevert">Annuler toutes les modifications</button>' : '') + '</div>' +
     (CAT.confirm && CAT.confirm.type === 'revert' ? '<div class="alerts"><div class="alert confirm">Revenir au catalogue ' + (CAT.base ? 'en ligne (version ' + CAT.base.version + ')' : 'd’exemple') + ' et perdre les modifications ? <span class="cbtns"><button class="btn danger" data-c="revert">Tout annuler</button><button class="btn" data-c="cancel">Garder mes modifications</button></span></div></div>' : '') +
     '</main>' + vToast();
@@ -3617,7 +3627,6 @@ function vSoireeTop() {
   }).join('');
   return '<section><h3>Soirée</h3><div class="sogrid">' +
       '<label class="fl" for="soNom">Nom de la soirée<input type="text" id="soNom" data-cf="so.nom" value="' + esc(d.soiree || '') + '"></label>' +
-      '<label class="fl" for="soMode">Paiement des boissons<select id="soMode" data-cf="so.mode"><option value="cases"' + (soJM(d) ? '' : ' selected') + '>Cartes à cases</option><option value="jetons"' + (soJM(d) ? ' selected' : '') + '>Jetons</option></select></label>' +
       (soJM(d) ? '</div>' + vJetonsEd(d) + '</section>' :
       '<label class="fl" for="soPc">Prix d\u2019une case (€)<input type="text" inputmode="decimal" class="num" id="soPc" data-cf="so.prixCase" value="' + String(t.prixCase == null ? '' : t.prixCase).replace('.', ',') + '"></label>' +
       '<label class="fl" for="soCc">Cases par carte<input type="text" inputmode="numeric" class="num" id="soCc" data-cf="so.casesParCarte" value="' + esc(t.casesParCarte == null ? '' : t.casesParCarte) + '"></label></div>' +
@@ -3704,6 +3713,7 @@ function catClick(el) {
   if (c === 'cancel') { CAT.confirm = null; if (CAT.msg && /data-c="reload"/.test(CAT.msg.t)) CAT.msg = null; render(); return; }
   if (c === 'askPublish') { CAT.confirm = { type: 'publish' }; render(); window.scrollTo(0, 0); return; }
   if (c === 'publish') { publishCat(); return; }
+  if (/^modeBar/.test(c)) { modeBarClick(c, el.getAttribute('data-v')); return; }
   if (c === 'askRevert') { CAT.confirm = { type: 'revert' }; render(); return; }
   if (c === 'revert') { CAT.data = CAT.base ? clone(CAT.base) : exampleCatalogue(repoById(CAT.repo)); CAT.confirm = null; lsSet(draftKey(), null); toast('Modifications annulées'); return; }
   if (c === 'askCatDel') { CAT.confirm = { type: 'catDel', ci: ci }; render(); return; }
@@ -3793,6 +3803,31 @@ function vSoirJetons(R) {
   return '<section><h3>Jetons</h3><p class="lead">Jetons vendus à la caisse Jetons et reçus au bar des Boissons. L’écart correspond aux jetons encore en poche (ou à des fichiers manquants s’il est négatif).</p>' +
     '<div class="scroll"><table><thead><tr><th>Jeton</th><th class="r">Vendus</th><th class="r">Montant</th><th class="r">Reçus au bar</th><th class="r">Écart</th></tr></thead><tbody>' + rows +
     '<tr class="tot"><td>Total</td><td class="r num">' + R.jt.nv + '</td><td class="r num">' + money(R.jt.recette) + '</td><td class="r num">' + R.jt.nr + '</td><td class="r num">' + (R.jt.nv - R.jt.nr) + '</td></tr></tbody></table></div></section>';
+}
+
+/* ================= v30 : mode de paiement au bar (un seul type d'app) ================= */
+var MODES_BAR = [['argent', 'Argent', 'Articles en € : Caisse avec points de vente, stock, commandes, ticket…'], ['cases', 'Cases', 'Caisse Soirée : cartes à cases vendues aux Tickets, boissons payées en cases'], ['jetons', 'Jetons', 'Caisse Soirée : jetons de plusieurs valeurs, boissons payées en jetons']];
+function vModeBar() {
+  var m = modeBar();
+  if (SOIREE && CAT.data && isSoiree(CAT.data) && m !== 'argent' && (m === 'jetons') !== soJM(CAT.data)) { // catalogue aligné sur le mode choisi
+    CAT.data.tickets.mode = m === 'jetons' ? 'jetons' : 'cases';
+    if (m === 'jetons' && !soJets(CAT.data, true).length) CAT.data.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }];
+    saveDraft();
+  }
+  return '<section><h3>Mode de paiement au bar</h3><p class="lead">Choisit l’écran de l’app sur toutes les tablettes. Argent : la Caisse (articles en €). Cases ou Jetons : la Caisse Soirée (Entrées, Tickets ou Jetons, Boissons).</p>' +
+    '<div class="apmode" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + MODES_BAR.map(function (x) { return '<button class="apmod' + (m === x[0] ? ' on' : '') + '" data-c="modeBar" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
+    (MODEBAR_ASK ? '<div class="alert confirm">Passer en mode « ' + MODES_BAR.filter(function (x) { return x[0] === MODEBAR_ASK; })[0][1] + ' » ? L’app change d’écran sur toutes les tablettes (à leur prochaine relecture des réglages) et le catalogue ' + (MODEBAR_ASK === 'argent' ? 'de la Caisse' : 'de la Caisse Soirée') + ' sera utilisé. Les ventes déjà enregistrées ne changent pas. <span class="cbtns"><button class="btn" data-c="modeBarGo" data-v="' + MODEBAR_ASK + '">Oui, changer</button><button class="btn" data-c="modeBarNo">Annuler</button></span></div>' : '') + '</section>';
+}
+var MODEBAR_ASK = null;
+function modeBarClick(c, v) {
+  if (c === 'modeBarNo') { MODEBAR_ASK = null; render(); return; }
+  var cur = modeBar(); if (v === cur) { MODEBAR_ASK = null; render(); return; }
+  var kind = (cur === 'argent') !== (v === 'argent');
+  if (c === 'modeBar' && kind) { MODEBAR_ASK = v; render(); return; }
+  var cf = featCfg(); cf.modeBar = v; cf.pending = true; cf.err = null; featSave(cf);
+  window.ADMIN_MODE_RELOAD = false; modeSet(v); MODEBAR_ASK = null;
+  if (kind) { location.hash = v === 'argent' ? '#sapin/catalogue' : '#chloro/catalogue'; location.reload(); return; } // config publiée au rechargement (réglage en attente)
+  featChanged(cf); render();
 }
 
 function catInput(el) {

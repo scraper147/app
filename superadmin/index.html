@@ -108,9 +108,9 @@ function appsOf(cid, apps) { return (apps || S.apps || []).filter(function (a) {
 function appKey(a) { return a.client + '/' + a.id; }
 function fill(tpl, v) { return tpl.split('{{X}}').join(v.x).split('{{ID}}').join(v.x).split('{{CHEMIN}}').join(v.page).split('{{R}}').join('../').split('{{NOM_HTML}}').join(esc(v.nom)).split('{{NOM_JSON}}').join(JSON.stringify(v.nom).slice(1, -1)); }
 function appFiles(a, cs) {
-  var T = window.CAISSE_TEMPLATES || {}, page = pageOf(a.client, cs), kind = a.type === 'simple' ? 'caisse' : 'soiree', out = {}, base = page + '/' + a.id + '/';
+  var T = window.CAISSE_TEMPLATES || {}, page = pageOf(a.client, cs), kind = 'caisse' /* v30 : un seul type d'app (écran choisi par le mode de paiement au bar) */, out = {}, base = page + '/' + a.id + '/';
   ['index.html', 'sw.js', 'manifest.webmanifest'].forEach(function (rel) { out[base + rel] = fill(T[kind + '/' + rel], { x: a.id, page: page, nom: a.nom }); });
-  out[base + 'app.js'] = '/* App « ' + a.id + ' » du client « ' + page + ' » (' + (a.type === 'simple' ? 'Caisse' : 'Caisse Soirée') + '). Réglages et données : Admin du client. */\nwindow.CAISSE_APP = ' + JSON.stringify({ id: a.id, nom: a.nom, type: a.type, creeLe: a.creeLe || '' }, null, 1) + ';\n';
+  out[base + 'app.js'] = '/* App « ' + a.id + ' » du client « ' + page + ' » (Caisse ; écran selon le mode de paiement au bar, réglé dans l’Admin › Catalogue). Réglages et données : Admin du client. */\nwindow.CAISSE_APP = ' + JSON.stringify({ id: a.id, nom: a.nom, type: a.type, creeLe: a.creeLe || '' }, null, 1) + ';\n';
   return out;
 }
 function clientFiles(cid, cs, apps) {
@@ -247,8 +247,8 @@ function clientPageHtml(cid, cs, apps) {
     '<body><main>' + (c.logo ? '<img src="' + c.logo + '" alt="" style="max-width:160px;max-height:96px;object-fit:contain;display:block;margin-bottom:12px">' : '') + '<h1>' + esc(c.nom) + '</h1><p>' + (mine.length ? 'Vos applications : ouvrez celle dont vous avez besoin. Sur une tablette, ouvrez l’app puis « Ajouter à l’écran d’accueil » pour l’installer.' : 'Aucune application pour l’instant.') + '</p>' +
     '<div class="row">' + btn('./admin/', 'Admin (toutes les apps)') + '</div>' +
     mine.map(function (a) { var so = a.type !== 'simple';
-      return '<div class="app"><h2>' + esc(a.nom || a.id) + ' <span class="tag' + (so ? ' so' : '') + '">' + (so ? 'Caisse soirée' : 'Caisse') + '</span></h2><small>…/' + esc(pageOf(cid, cs)) + '/' + esc(a.id) + '/</small>' +
-        '<div class="row">' + btn('./' + a.id + '/', so ? 'Ouvrir la Caisse Soirée' : 'Ouvrir la caisse') + btn('./admin/?app=' + encodeURIComponent(a.id), 'Admin de cette app', true) + '</div></div>'; }).join('') +
+      return '<div class="app"><h2>' + esc(a.nom || a.id) + '</h2><small>…/' + esc(pageOf(cid, cs)) + '/' + esc(a.id) + '/</small>' +
+        '<div class="row">' + btn('./' + a.id + '/', 'Ouvrir la caisse') + btn('./admin/?app=' + encodeURIComponent(a.id), 'Admin de cette app', true) + '</div></div>'; }).join('') +
     '</main></body></html>\n';
 }
 function clientPages(cs, apps) { var files = {}; Object.keys(cs || {}).forEach(function (cid) { var fs = clientFiles(cid, cs, apps); Object.keys(fs).forEach(function (p) { files[p] = fs[p]; }); }); return { files: files, stale: [] }; }
@@ -278,8 +278,7 @@ function vAppForm(isNew) {
   function type(v, t, d) { return '<label class="type' + (f.type === v ? ' on' : '') + '"><input type="radio" name="ty" data-f="type" value="' + v + '"' + (f.type === v ? ' checked' : '') + '><b>' + t + '</b><span class="faint">' + d + '</span></label>'; }
   var page = f.client ? pageOf(f.client) : '…', moves = old && (old.oldPath || old.client !== f.client);
   return '<section><h2>' + (isNew ? 'Nouvelle app' : 'Modifier l’app « ' + esc(f.id) + ' »') + '</h2>' +
-    (old && (old.type === 'simple') !== (f.type === 'simple') ? '<p class="err">Changer le type remplace l’app de vente (Caisse ↔ Caisse Soirée) : les tablettes doivent installer la nouvelle app ; les données restent.</p>' : '') +
-    '<label>Type</label><div class="types">' + type('simple', 'Caisse simple', 'Caisse : articles, panier, encaissement, ticket, stock, commandes… Gérée dans l’Admin du client (Gestion d’événement).') + type('soiree', 'Caisse complexe (soirée)', 'Caisse Soirée : entrées, cartes à cases, boissons en cases, préventes. Gérée dans l’Admin du client (Gestion de la soirée).') + '</div>' +
+    '<p class="faint">Une seule sorte d’app : la caisse. Le mode de paiement au bar (argent, cases ou jetons) se choisit dans l’Admin du client › Catalogue.</p>' +
     '<label>Client</label>' + (S.clients ? '<div class="row" style="flex-wrap:nowrap"><select data-f="client">' + clientOptions(f.client) + '</select><button class="sec" data-a="cnewFromApp" style="white-space:nowrap">+ Nouveau client</button></div>' : '<p class="err">' + esc(S.clientsErr || 'Clients indisponibles') + '</p>') +
     '<div class="two"><div><label>Identifiant (fin de l’adresse)</label><input data-f="id" value="' + esc(f.id) + '"' + (isNew || (old && old.oldPath) ? '' : ' disabled') + ' placeholder="ex. guinguette"><p class="faint">Adresse : scraper147.github.io/app/<strong>' + esc(page + '/' + (f.id || '…')) + '</strong>/</p>' + (moves ? '<p class="err">L’adresse de l’app va changer : envoyez les ventes en attente des tablettes, puis réinstallez-les depuis la nouvelle adresse.</p>' : '') + '</div>' +
     '<div><label>Nom de l’app</label><input data-f="nom" value="' + esc(f.nom) + '" placeholder="ex. Guinguette d’été"></div></div>' +
@@ -306,11 +305,11 @@ function vApps() {
     '<input class="filter" data-flt placeholder="Rechercher (app, client)" value="' + esc(S.filtre) + '" style="margin-top:12px">' +
     '<div class="grid" style="margin-top:14px">' + list.map(function (a) {
       var c = allClients()[a.client], so = a.type !== 'simple', k = a.client ? appKey(a) : '?/' + a.oldPath, page = a.client ? pageOf(a.client) : '', url = page ? base + page + '/' + a.id + '/' : '';
-      return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(a.nom || a.id) + '</h3><span><span class="tag' + (so ? ' so' : '') + '">' + (so ? 'Soirée' : 'Simple') + '</span>' + (c && !c.cle ? ' <span class="tag warn">clé manquante</span>' : '') + '</span></div>' +
+      return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(a.nom || a.id) + '</h3><span>' + (c && !c.cle ? ' <span class="tag warn">clé manquante</span>' : '') + '</span></div>' +
         '<div class="mono">' + esc(page ? page + '/' + a.id : a.oldPath) + '/' + (a.oldPath ? ' <span class="tag warn">ancienne adresse : ' + esc(a.oldPath) + '/</span>' : '') + '</div>' +
         '<div>' + (a.client ? 'Client : <strong>' + esc(clientName(a.client)) + '</strong>' : '<span class="tag warn">Sans client : à rattacher</span>') + '</div>' +
         (a.creeLe ? '<div class="faint">Créée le ' + esc(a.creeLe) + '</div>' : '') +
-        (page ? '<div class="row"><a class="b sec" href="' + url + '" target="_blank">' + (so ? 'Caisse Soirée' : 'Caisse') + '</a><a class="b sec" href="' + base + page + '/admin/?app=' + encodeURIComponent(a.id) + '" target="_blank">Admin</a></div>' : '') +
+        (page ? '<div class="row"><a class="b sec" href="' + url + '" target="_blank">' + 'Caisse' + '</a><a class="b sec" href="' + base + page + '/admin/?app=' + encodeURIComponent(a.id) + '" target="_blank">Admin</a></div>' : '') +
         (S.del === k ? '<div><p class="err">Supprimer l’app « ' + esc(a.id) + ' » ? Ses tablettes ne s’ouvriront plus. Ses données ne sont pas touchées.</p><div class="row"><button class="danger" data-a="delGo" data-v="' + esc(k) + '">Oui, supprimer</button><button class="sec" data-a="delNo">Annuler</button></div></div>'
           : '<div class="row"><button class="sec" data-a="edit" data-v="' + esc(k) + '">Modifier</button><button class="danger" data-a="del" data-v="' + esc(k) + '">Supprimer</button></div>') + '</div>';
     }).join('') + '</div></section>';
@@ -325,14 +324,14 @@ function vClients() {
       return '<div class="card"><div class="row" style="flex-wrap:nowrap">' + (c.logo ? '<img src="' + c.logo + '" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px">' : '') + '<h3>' + esc(c.nom) + '</h3></div><div class="mono">…/app/' + esc(pageOf(id)) + '/</div>' +
         '<div><span class="tag gh">GitHub</span>' + (c.cle ? ' <span class="faint">clé du ' + esc(c.cle.le || '?') + '</span>' : ' <span class="tag warn">clé manquante</span>') + '</div>' +
         (c.contact ? '<div>' + esc(c.contact) + '</div>' : '') + '<div class="faint">' + [c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '', c.tel ? esc(c.tel) : ''].filter(Boolean).join(' · ') + '</div>' + (c.note ? '<div class="faint">' + esc(c.note) + '</div>' : '') +
-        '<div>' + (apps.length ? apps.length + ' app' + (apps.length > 1 ? 's' : '') + ' : ' + apps.map(function (a) { return '<span class="tag' + (a.type !== 'simple' ? ' so' : '') + '">' + esc(a.nom || a.id) + '</span>'; }).join(' ') : '<span class="faint">Aucune app</span>') + '</div>' +
+        '<div>' + (apps.length ? apps.length + ' app' + (apps.length > 1 ? 's' : '') + ' : ' + apps.map(function (a) { return '<span class="tag">' + esc(a.nom || a.id) + '</span>'; }).join(' ') : '<span class="faint">Aucune app</span>') + '</div>' +
         '<div class="row"><a class="b" href="' + base + esc(pageOf(id)) + '/" target="_blank">Page du client</a><a class="b sec" href="' + base + esc(pageOf(id)) + '/admin/" target="_blank">Admin</a><button class="sec" data-a="ccopy" data-v="' + esc(id) + '">Copier le lien</button></div>' +
         (S.cdel === id ? '<div><p class="err">Supprimer ce client ?</p><div class="row"><button class="danger" data-a="cdelGo" data-v="' + esc(id) + '">Oui, supprimer</button><button class="sec" data-a="cdelNo">Annuler</button></div></div>'
           : '<div class="row"><button class="sec" data-a="cedit" data-v="' + esc(id) + '">Modifier</button><button class="sec" data-a="cnewApp" data-v="' + esc(id) + '">+ App pour ce client</button><button class="danger" data-a="cdel" data-v="' + esc(id) + '">Supprimer</button></div>') + '</div>';
     }).join('') + '</div></section>';
 }
 function render() {
-  $('ver').textContent = S.version ? 'v' + S.version.version : 'v29';
+  $('ver').textContent = S.version ? 'v' + S.version.version : 'v30';
   $('hb').innerHTML = S.acc ? '<span class="mono" style="margin-right:10px">' + esc(S.acc.depot) + '</span><button data-a="lock">Verrouiller</button>' : '';
   $('tabs').innerHTML = S.acc ? ['apps', 'clients'].map(function (t) { return '<button class="' + (S.tab === t ? 'on' : '') + '" data-a="tab" data-v="' + t + '">' + (t === 'apps' ? 'Apps' : 'Clients') + '</button>'; }).join('') : '';
   if (!S.acc) { $('m').innerHTML = vLock(); return; }
