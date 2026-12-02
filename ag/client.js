@@ -9,11 +9,6 @@ window.CAISSE_CLIENT = {
    "id": "guinguette",
    "nom": "Guinguette de Noël",
    "type": "simple"
-  },
-  {
-   "id": "sapin",
-   "nom": "Vente sapin 2026",
-   "type": "simple"
   }
  ],
  "cle": {
