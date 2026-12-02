@@ -6,6 +6,11 @@ window.CAISSE_CLIENT = {
  "donnees": "github",
  "apps": [
   {
+   "id": "soiree",
+   "nom": "Chrlorophylle Night",
+   "type": "soiree"
+  },
+  {
    "id": "guinguette",
    "nom": "Guinguette de Noël",
    "type": "simple"
