@@ -1,4 +1,4 @@
-/* caisse · soiree · v23 — code commun à tous les amis */
+/* caisse · soiree · v24 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div id=\"camhold\" style=\"display:none\"><video id=\"cam\" playsinline muted autoplay></video></div>\n<input id=\"plistfile\" type=\"file\" multiple style=\"display:none\">\n<input id=\"importfile\" type=\"file\" accept=\".json,application/json\" multiple style=\"display:none\">\n");
 
 /* ================= Mode démo : serveur local à la place de GitHub =================
@@ -8,6 +8,21 @@ document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div i
    ventes envoyées, stock, fichiers de caisse. Aucun jeton, aucun compte. */
 /* Utilisateur (client.js du dossier de l'utilisateur) et préfixe de TOUTES les clés de mémoire : plusieurs utilisateurs
    partagent l'adresse scraper147.github.io, leurs données ne doivent jamais se mélanger. */
+/* v24 : <client>/client.js (window.CAISSE_CLIENT : nom, logo, données, clé, apps) + <client>/<app>/app.js (window.CAISSE_APP).
+   Admin unique du client (<client>/admin/) : l'app gérée vient de ?app=…, sinon de la dernière ouverte sur l'appareil, sinon la première. */
+(function () {
+  var C = window.CAISSE_CLIENT; if (!C) return;
+  var app = window.CAISSE_APP, apps = Array.isArray(C.apps) ? C.apps : [];
+  if (!app) {
+    var q = /[?&]app=([^&#]+)/.exec(location.search), want = q ? decodeURIComponent(q[1]) : '', last = '';
+    try { last = localStorage.getItem('caisse:' + C.id + ':admin-app') || ''; } catch (e) {}
+    app = apps.filter(function (a) { return a.id === want; })[0] || apps.filter(function (a) { return a.id === last; })[0] || apps[0] || { id: '_', nom: '', type: 'simple', vide: true };
+    try { if (!app.vide) localStorage.setItem('caisse:' + C.id + ':admin-app', app.id); } catch (e) {}
+    window.ADMIN_APP = app;
+  }
+  window.CLIENT = { id: app.id, nom: app.nom, type: app.type === 'soiree' ? 'soiree' : 'simple', client: C.id, nomClient: C.nom || '', chemin: C.id + '/' + app.id, racine: '../',
+    donnees: C.donnees === 'github' ? 'github' : 'local', cle: C.cle || null, logoClient: C.logo || '', apps: apps, vide: !!app.vide };
+})();
 var CLIENT = window.CLIENT || { id: 'demo', donnees: 'local' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
@@ -22,7 +37,7 @@ function demoUnb64(s) { return decodeURIComponent(escape(atob(String(s).replace(
 function demoSha(text) { var h = 2166136261; for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return ('0000000' + h.toString(16)).slice(-8) + Date.now().toString(16) + Math.random().toString(16).slice(2, 10); }
 function demoPut(db, repo, path, text) { if (!db[repo]) db[repo] = {}; db[repo][path] = { sha: demoSha(text), text: text }; return db[repo][path]; }
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
-var ACCES_KEY = KP + 'acces';
+var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
 function caisseAcces() { try { var a = JSON.parse(localStorage.getItem(ACCES_KEY)); return a && a.token && a.depot ? a : null; } catch (e) { return null; } }
 function caisseNormPass(p) { return String(p || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); }
 function caisseB64d(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
@@ -155,6 +170,7 @@ if (CLIENT.donnees === 'github') { if (document.body) setTimeout(caisseUnlockScr
     hdr.Authorization = 'Bearer ' + acc.token; if (!hdr.Accept && !hdr.accept) hdr.Accept = 'application/vnd.github+json';
     var init = { method: opts.method || 'GET', headers: hdr, body: opts.body, cache: 'no-store' };
     var repo = m && decodeURIComponent(m[1]), pre = repo && GH_MAP[repo];
+    if (pre != null && CLIENT.client) pre = CLIENT.id + '/' + pre; // v24 : un dossier par app dans le dépôt privé du client
     if (!m || pre == null) return realFetch('https://api.github.com' + path, init);
     var rest = m[2] || '', base = 'https://api.github.com/repos/' + acc.depot;
     if (!rest) return realFetch(base, init);
@@ -233,9 +249,6 @@ function demoSeed() {
       produits: k.produits.map(function (p, j) { return { id: p[0], libelle: p[1], prix: p[2], ordre: j + 1, actif: true }; }) }; }) };
   var db = {};
   demoPut(db, DEMO_CAT_REPO, 'catalogue.json', JSON.stringify(cat, null, 1) + '\n');
-  /* Offre d'exemple (visible si la fonctionnalité « Offres » est active) : 1 gobelet offert par vente au stand principal, 20 au total */
-  demoPut(db, DEMO_CAT_REPO, 'offres.json', JSON.stringify({ format: 'agri-garden-caisse/offres', formatVersion: 1, version: 1, majLe: demoIso(start) + 'T09:00:00.000Z', majPar: 'admin',
-    offres: [{ id: 'offre-gobelet', libelle: 'Gobelet offert', produitId: 'gobelet', pdv: { id: 'pdv1', nom: 'Stand principal' }, quantite: 20, maxParVente: 1, du: '', au: '', actif: true, prixNormal: 1, creeLe: demoIso(start) + 'T09:00:00.000Z' }] }, null, 1) + '\n');
   var PROD = [], LIV = { id: 'livraison', libelle: 'Livraison', prix: 10, cat: 'Services' }; CATS.forEach(function (k) { if (k.id !== 'services') k.produits.forEach(function (p) { PROD.push({ id: p[0], libelle: p[1], prix: p[2], cat: k.nom }); }); });
   /* Stock : livraison au début, un transfert entre stands */
   var arts = {}; PROD.forEach(function (p) { arts[p.id] = { libelle: p.libelle, categorie: p.cat }; });
@@ -353,7 +366,7 @@ var FEATURES = [
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
     { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
-    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Onglet Offres de l’Admin (Gestion d’événement) : un article offert sur un stand, un nombre au total et par vente, des dates. La caisse ajoute une ligne offerte à 0 € tant qu’il en reste.', off: true } ] },
+    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Article offert automatiquement sur un stand (ex. 1 par vente, 50 au total), réglé dans Gestion d’événement › Offres.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
@@ -542,7 +555,7 @@ function themeGet() {
       logo: tk.logo || '', logoTaille: ['aucun', 'petit', 'grand'].indexOf(tk.logoTaille) >= 0 ? tk.logoTaille : 'moyen', entete: tk.entete === 'gauche' ? 'gauche' : 'centre', nomGrand: !!tk.nomGrand,
       separateur: ['-', '.', '=', '*', '~'].indexOf(tk.separateur) >= 0 ? tk.separateur : '-', papier: tk.papier === '58' ? '58' : '80',
       afficher: { numero: af.numero !== false, date: af.date !== false, pdv: af.pdv !== false, nbArticles: af.nbArticles !== false, paiement: af.paiement !== false, rendu: af.rendu !== false },
-      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', message: tk.message || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '' } };
+      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '', message: tk.message || '' } };
 }
 /* Message saisonnier : dates JJ/MM (ou MM-JJ), période qui peut passer le 31/12 */
 /* Couleurs de la Caisse Soirée (valeurs effectives) : par défaut Entrées = couleur principale éclaircie, Tickets vert, Boissons ambre */
@@ -611,8 +624,7 @@ function themeApply() {
     if (t.barre) css += 'html:root:not([data-theme="dark"]) .header{background:' + t.barre + ';color:' + thInk(t.barre) + '}html:root:not([data-theme="dark"]) .header .sub,html:root:not([data-theme="dark"]) .header small{color:' + thInk(t.barre) + ';opacity:.8}';
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
-    /* tuiles compactes (v23, Caisse Sapins v45) : hauteur minimale au lieu de fixe, pour que la photo, le restant et l'offre ne soient pas coupés */
-    css += '.prod{position:relative;overflow:hidden;height:auto;min-height:96px}.prod.ph{min-height:164px;padding-top:0}.prod .pph{width:calc(100% + 26px);margin:0 -13px 6px;height:72px;object-fit:cover;display:block}';
+    css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
   } else if (APP_ID === 'admin') {
     css += 'html:root:not([data-theme="dark"]){' + (t.fond ? '--bg:' + t.fond + ';' : '') + (t.tuile ? '--surface:' + t.tuile + ';' : '') + (t.barre ? '--band:' + t.barre + ';--band-ink:' + thInk(t.barre) + ';--band-muted:' + thMix(thInk(t.barre), t.barre, .35) + ';--band-line:' + thMix(t.barre, thInk(t.barre), .18) + ';' : '') + '}';
@@ -624,7 +636,7 @@ function themeApply() {
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
   css += 'html.th-carre *:not(.cbadge):not(.dot):not(.sw){border-radius:3px!important}' +
-    'html.th-pastille :is(button:not(.prod):not(.mtile):not(.mod),.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
+    'html.th-pastille :is(button,.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
     'html.th-ombre :is(.prod,.mtile,.mod,section,.cat,.card,.evcard,.modal){box-shadow:0 4px 14px rgba(0,0,0,.10)!important}' + (APP_ID === 'caisse' ? 'html.th-compact body{zoom:.9}' : '');
   ['th-carre', 'th-pastille', 'th-ombre', 'th-compact'].forEach(function (k) { R.classList.remove(k); });
   if (t.forme !== 'arrondi') R.classList.add('th-' + t.forme); if (t.ombre) R.classList.add('th-ombre'); if (t.densite === 'compacte') R.classList.add('th-compact');
@@ -678,7 +690,7 @@ var LOGO_S = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcv
 /* Catalogue intégré : utilisé tant que catalogue.json n'a pas pu être chargé (premier lancement sans réseau, aperçu). */
 var DEFAULT_CAT = JSON.parse(JSON.stringify(DEMO_SOIREE_CAT)); // catalogue intégré de démonstration
 
-var APP_VERSION = 'v23'; // = numéro du cache dans sw.js
+var APP_VERSION = 'v24'; // = numéro du cache dans sw.js
 var CAT_KEY = STORE_KEY + '-catalogue';
 var DEV_KEY = STORE_KEY + '-appareil';
 var FORMAT_CAT = 'chlorophylle-caisse/catalogue';

@@ -8,19 +8,22 @@ Dépôt : `scraper147/app` → https://scraper147.github.io/app/
 
 ```
 index.html            page du produit
-cle.html              « Préparer la clé d’accès » (pour un ami en mode GitHub)
-superadmin/           écran SuperAdmin (gestion des dossiers d’amis)
+cle.html              « Préparer la clé d’accès » (une clé par client)
+superadmin/           écran SuperAdmin (clients et apps)
 core/                 CODE COMMUN (le même pour tous)
   caisse.js/.css  admin.js/.css  soiree.js/.css
   sw.js               service worker commun (importé par chaque dossier)
-  templates.js        modèles des fichiers d’un dossier d’ami
+  templates.js        modèles des fichiers d’un dossier (app, Admin) + clients intégrés (démo)
   icons/  version.json
 superadmin/clients.json   liste des clients, CHIFFRÉE (écrite par le SuperAdmin, ne pas écraser)
-<client>/             page publique du client (index.html : la liste de ses apps) et ses apps rangées dessous : <client>/<app>/
-<client>/<app>/       UN DOSSIER PAR APP (créé par le SuperAdmin) ; une app sans client reste au premier niveau (<app>/, ex. demo/)
-  client.js           seul fichier propre à l’app : { id, nom, type, client, donnees, canal, creeLe, cle? }
-  index.html          accueil de l’app
-  caisse/ admin/ [soiree/]   index.html (charge ../../core/…), manifest, sw.js (importScripts ../../core/sw.js) ; soiree/ seulement pour une caisse complexe
+<client>/             UN DOSSIER PAR CLIENT (écrit par le SuperAdmin)
+  index.html          page publique du client (nom, logo, ses apps)
+  client.js           window.CAISSE_CLIENT : { id, nom, logo, donnees, cle?, apps: [{ id, nom, type }] }
+  admin/              Admin unique du client (barre des apps à gauche ; ?app=<app> choisit l’app gérée)
+  <app>/              l’app de vente, à l’adresse …/app/<client>/<app>/ : Caisse (type simple) ou Caisse Soirée (type soiree)
+    app.js            window.CAISSE_APP : { id, nom, type }
+    index.html  sw.js  manifest.webmanifest
+demo/                 client de démonstration intégré : demo/simple/, demo/soiree/, demo/admin/
 ```
 
 Les dossiers des apps **ne dépendent pas de la version** : une mise à jour ne remplace que `core/` et les pages communes.
@@ -28,25 +31,24 @@ Les dossiers des apps **ne dépendent pas de la version** : une mise à jour ne 
 ## Publier une mise à jour
 
 1. Monter `VERSION` dans `build.py`, reconstruire.
-2. Déposer dans le dépôt `core/`, `index.html`, `cle.html`, `superadmin/` (et `demo/` si besoin). **Ne pas supprimer** les dossiers des clients et des apps ni `superadmin/clients.json`.
+2. Déposer dans le dépôt `core/`, `index.html`, `cle.html`, `superadmin/index.html`. **Ne pas supprimer** les dossiers des clients ni `superadmin/clients.json`.
 3. Chaque tablette prend la nouvelle version à son prochain chargement (le service worker commun change).
-4. Si les modèles des dossiers ont changé : SuperAdmin › **Remettre les dossiers à jour**.
+4. Si les modèles des dossiers ont changé : SuperAdmin › **Remettre les dossiers à jour** (écrit aussi la démo `demo/` et retire les fichiers des anciennes organisations).
 
 ## SuperAdmin (`/app/superadmin/`)
 
-- Onglets **Apps** et **Clients**. Une app a un **type** : *Caisse simple* (Caisse + Admin) ou *Caisse complexe (soirée)* (en plus la Caisse Soirée et son module dans l’Admin), et un **client** (facultatif). Les clients (nom, contact, e-mail, téléphone, note) sont enregistrés chiffrés dans `superadmin/clients.json` avec une clé tirée de la phrase de passe SuperAdmin : utiliser la même phrase sur tous les appareils.
-- **Page du client** : `<client>/` (adresse réglable dans la fiche du client ; ses apps sont dans `<client>/<app>/`), avec seulement son nom et ses apps (Caisse, Caisse Soirée, Admin, Accueil) ; jamais ses coordonnées. Changer l’adresse d’un client, ou le client d’une app, déplace les apps : leurs tablettes doivent être réinstallées depuis la nouvelle adresse (envoyer les ventes avant). Régénérée à chaque création, modification ou suppression d’une app ou d’un client, et par « Remettre les dossiers à jour ».
+- Onglets **Apps** et **Clients**. Toute app appartient à un **client** et a un **type** : *Caisse simple* (Caisse) ou *Caisse complexe (soirée)* (Caisse Soirée). Les deux sont gérées dans l’**Admin unique du client**.
+- **Client** : nom, lien court de sa page, logo, contact (chiffré, jamais publié), **mode de données et clé chiffrée** (une seule clé pour toutes ses apps). Enregistré chiffré dans `superadmin/clients.json` (clé tirée de la phrase de passe SuperAdmin : la même sur tous les appareils) ; nom, logo, mode et clé (déjà chiffrée) recopiés dans `<client>/client.js`.
+- Changer le lien d’un client ou le client d’une app déplace les dossiers (tablettes à réinstaller depuis la nouvelle adresse ; envoyer les ventes avant).
+- **Remettre les dossiers à jour** : réécrit les dossiers des clients, de leurs apps, de leur Admin et de la démo d’après les modèles de cette version, et retire les fichiers des anciennes organisations (`<app>/caisse/`, `<app>/admin/`, ancien `client.js` d’app…). Une ancienne app sans client doit d’abord être rattachée à un client (Modifier).
+- Première utilisation sur un appareil : jeton GitHub fine-grained de Loïc, **Contents : Read and write sur `scraper147/app` seulement**, chiffré sur l’appareil avec une phrase de passe ; déverrouillé pour la session. Le SuperAdmin n’a jamais accès aux données des clients.
 
-- Première utilisation sur un appareil : jeton GitHub fine-grained de Loïc, **Contents : Read and write sur `scraper147/app` seulement**, chiffré sur l’appareil avec une phrase de passe ; déverrouillé pour la session.
-- Liste des amis (dossiers contenant `client.js`), liens Accueil / Admin / Caisse, **+ Nouvel ami** (identifiant, nom, mode, clé), **Modifier**, **Supprimer** (le dépôt de données de l’ami n’est pas touché), **Remettre les dossiers à jour** (n’écrit que les fichiers qui changent).
-- Le SuperAdmin n’a jamais accès aux données des amis.
-
-## Modes de données (`client.js` › `donnees`)
+## Modes de données (fiche du client)
 
 - `local` : démonstration, tout dans le navigateur (un seul appareil). Admin › Paramètres › Sécurité › Charger un exemple / Tout effacer.
-- `github` : dépôt **privé** de l’ami. Dossiers dans son dépôt : `caisse/` (catalogue.json, config.json, theme.json), `soiree/` (catalogue de la soirée), `ventes/` (ventes, stock, caisse, commandes, factures, livraisons, préventes), `admin/` (comptage du stock d’événement).
-  - L’ami crée le dépôt privé et un jeton fine-grained (ce dépôt seul, Contents : Read and write), puis ouvre **`/app/cle.html`** : test de l’accès, phrase de passe, clé chiffrée (le jeton ET le nom du dépôt sont chiffrés). Il envoie le texte ; le SuperAdmin le colle dans « Clé chiffrée de l’ami ».
-  - Chaque appareil demande la phrase de passe une fois (écran de déverrouillage commun aux trois apps). Admin › Paramètres › Sécurité : dépôt, **Verrouiller cet appareil**, Préparer une nouvelle clé.
+- `github` : **un dépôt privé par client**, un dossier par app : `<app>/caisse/` (catalogue, config, theme, photos, offres), `<app>/soiree/` (catalogue de la soirée), `<app>/ventes/` (ventes, stock, caisse, commandes, factures, livraisons, préventes), `<app>/admin/` (comptage du stock d’événement).
+  - Le client crée le dépôt privé et un jeton fine-grained (ce dépôt seul, Contents : Read and write), puis ouvre **`/app/cle.html`** : test de l’accès, phrase de passe, clé chiffrée (jeton et nom du dépôt chiffrés). Il envoie le texte ; le SuperAdmin le colle dans la fiche du client.
+  - Chaque appareil demande la phrase de passe **une seule fois pour toutes les apps du client** (Caisse, Caisse Soirée, Admin). Admin › Paramètres › Sécurité : **Verrouiller cet appareil** (toutes les apps du client), Préparer une nouvelle clé.
 
 ## Admin › Paramètres
 

@@ -1,4 +1,4 @@
-/* caisse · caisse · v23 — code commun à tous les amis */
+/* caisse · caisse · v24 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -14,6 +14,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ventes envoyées, stock, fichiers de caisse. Aucun jeton, aucun compte. */
 /* Utilisateur (client.js du dossier de l'utilisateur) et préfixe de TOUTES les clés de mémoire : plusieurs utilisateurs
    partagent l'adresse scraper147.github.io, leurs données ne doivent jamais se mélanger. */
+/* v24 : <client>/client.js (window.CAISSE_CLIENT : nom, logo, données, clé, apps) + <client>/<app>/app.js (window.CAISSE_APP).
+   Admin unique du client (<client>/admin/) : l'app gérée vient de ?app=…, sinon de la dernière ouverte sur l'appareil, sinon la première. */
+(function () {
+  var C = window.CAISSE_CLIENT; if (!C) return;
+  var app = window.CAISSE_APP, apps = Array.isArray(C.apps) ? C.apps : [];
+  if (!app) {
+    var q = /[?&]app=([^&#]+)/.exec(location.search), want = q ? decodeURIComponent(q[1]) : '', last = '';
+    try { last = localStorage.getItem('caisse:' + C.id + ':admin-app') || ''; } catch (e) {}
+    app = apps.filter(function (a) { return a.id === want; })[0] || apps.filter(function (a) { return a.id === last; })[0] || apps[0] || { id: '_', nom: '', type: 'simple', vide: true };
+    try { if (!app.vide) localStorage.setItem('caisse:' + C.id + ':admin-app', app.id); } catch (e) {}
+    window.ADMIN_APP = app;
+  }
+  window.CLIENT = { id: app.id, nom: app.nom, type: app.type === 'soiree' ? 'soiree' : 'simple', client: C.id, nomClient: C.nom || '', chemin: C.id + '/' + app.id, racine: '../',
+    donnees: C.donnees === 'github' ? 'github' : 'local', cle: C.cle || null, logoClient: C.logo || '', apps: apps, vide: !!app.vide };
+})();
 var CLIENT = window.CLIENT || { id: 'demo', donnees: 'local' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
@@ -28,7 +43,7 @@ function demoUnb64(s) { return decodeURIComponent(escape(atob(String(s).replace(
 function demoSha(text) { var h = 2166136261; for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return ('0000000' + h.toString(16)).slice(-8) + Date.now().toString(16) + Math.random().toString(16).slice(2, 10); }
 function demoPut(db, repo, path, text) { if (!db[repo]) db[repo] = {}; db[repo][path] = { sha: demoSha(text), text: text }; return db[repo][path]; }
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
-var ACCES_KEY = KP + 'acces';
+var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
 function caisseAcces() { try { var a = JSON.parse(localStorage.getItem(ACCES_KEY)); return a && a.token && a.depot ? a : null; } catch (e) { return null; } }
 function caisseNormPass(p) { return String(p || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); }
 function caisseB64d(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
@@ -161,6 +176,7 @@ if (CLIENT.donnees === 'github') { if (document.body) setTimeout(caisseUnlockScr
     hdr.Authorization = 'Bearer ' + acc.token; if (!hdr.Accept && !hdr.accept) hdr.Accept = 'application/vnd.github+json';
     var init = { method: opts.method || 'GET', headers: hdr, body: opts.body, cache: 'no-store' };
     var repo = m && decodeURIComponent(m[1]), pre = repo && GH_MAP[repo];
+    if (pre != null && CLIENT.client) pre = CLIENT.id + '/' + pre; // v24 : un dossier par app dans le dépôt privé du client
     if (!m || pre == null) return realFetch('https://api.github.com' + path, init);
     var rest = m[2] || '', base = 'https://api.github.com/repos/' + acc.depot;
     if (!rest) return realFetch(base, init);
@@ -239,9 +255,6 @@ function demoSeed() {
       produits: k.produits.map(function (p, j) { return { id: p[0], libelle: p[1], prix: p[2], ordre: j + 1, actif: true }; }) }; }) };
   var db = {};
   demoPut(db, DEMO_CAT_REPO, 'catalogue.json', JSON.stringify(cat, null, 1) + '\n');
-  /* Offre d'exemple (visible si la fonctionnalité « Offres » est active) : 1 gobelet offert par vente au stand principal, 20 au total */
-  demoPut(db, DEMO_CAT_REPO, 'offres.json', JSON.stringify({ format: 'agri-garden-caisse/offres', formatVersion: 1, version: 1, majLe: demoIso(start) + 'T09:00:00.000Z', majPar: 'admin',
-    offres: [{ id: 'offre-gobelet', libelle: 'Gobelet offert', produitId: 'gobelet', pdv: { id: 'pdv1', nom: 'Stand principal' }, quantite: 20, maxParVente: 1, du: '', au: '', actif: true, prixNormal: 1, creeLe: demoIso(start) + 'T09:00:00.000Z' }] }, null, 1) + '\n');
   var PROD = [], LIV = { id: 'livraison', libelle: 'Livraison', prix: 10, cat: 'Services' }; CATS.forEach(function (k) { if (k.id !== 'services') k.produits.forEach(function (p) { PROD.push({ id: p[0], libelle: p[1], prix: p[2], cat: k.nom }); }); });
   /* Stock : livraison au début, un transfert entre stands */
   var arts = {}; PROD.forEach(function (p) { arts[p.id] = { libelle: p.libelle, categorie: p.cat }; });
@@ -359,7 +372,7 @@ var FEATURES = [
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
     { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
-    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Onglet Offres de l’Admin (Gestion d’événement) : un article offert sur un stand, un nombre au total et par vente, des dates. La caisse ajoute une ligne offerte à 0 € tant qu’il en reste.', off: true } ] },
+    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Article offert automatiquement sur un stand (ex. 1 par vente, 50 au total), réglé dans Gestion d’événement › Offres.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
@@ -548,7 +561,7 @@ function themeGet() {
       logo: tk.logo || '', logoTaille: ['aucun', 'petit', 'grand'].indexOf(tk.logoTaille) >= 0 ? tk.logoTaille : 'moyen', entete: tk.entete === 'gauche' ? 'gauche' : 'centre', nomGrand: !!tk.nomGrand,
       separateur: ['-', '.', '=', '*', '~'].indexOf(tk.separateur) >= 0 ? tk.separateur : '-', papier: tk.papier === '58' ? '58' : '80',
       afficher: { numero: af.numero !== false, date: af.date !== false, pdv: af.pdv !== false, nbArticles: af.nbArticles !== false, paiement: af.paiement !== false, rendu: af.rendu !== false },
-      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', message: tk.message || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '' } };
+      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '', message: tk.message || '' } };
 }
 /* Message saisonnier : dates JJ/MM (ou MM-JJ), période qui peut passer le 31/12 */
 /* Couleurs de la Caisse Soirée (valeurs effectives) : par défaut Entrées = couleur principale éclaircie, Tickets vert, Boissons ambre */
@@ -617,8 +630,7 @@ function themeApply() {
     if (t.barre) css += 'html:root:not([data-theme="dark"]) .header{background:' + t.barre + ';color:' + thInk(t.barre) + '}html:root:not([data-theme="dark"]) .header .sub,html:root:not([data-theme="dark"]) .header small{color:' + thInk(t.barre) + ';opacity:.8}';
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
-    /* tuiles compactes (v23, Caisse v45) : hauteur minimale au lieu de fixe, pour que la photo, le restant et l'offre ne soient pas coupés */
-    css += '.prod{position:relative;overflow:hidden;height:auto;min-height:96px}.prod.ph{min-height:164px;padding-top:0}.prod .pph{width:calc(100% + 26px);margin:0 -13px 6px;height:72px;object-fit:cover;display:block}';
+    css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
   } else if (APP_ID === 'admin') {
     css += 'html:root:not([data-theme="dark"]){' + (t.fond ? '--bg:' + t.fond + ';' : '') + (t.tuile ? '--surface:' + t.tuile + ';' : '') + (t.barre ? '--band:' + t.barre + ';--band-ink:' + thInk(t.barre) + ';--band-muted:' + thMix(thInk(t.barre), t.barre, .35) + ';--band-line:' + thMix(t.barre, thInk(t.barre), .18) + ';' : '') + '}';
@@ -630,7 +642,7 @@ function themeApply() {
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
   css += 'html.th-carre *:not(.cbadge):not(.dot):not(.sw){border-radius:3px!important}' +
-    'html.th-pastille :is(button:not(.prod):not(.mtile):not(.mod),.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
+    'html.th-pastille :is(button,.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
     'html.th-ombre :is(.prod,.mtile,.mod,section,.cat,.card,.evcard,.modal){box-shadow:0 4px 14px rgba(0,0,0,.10)!important}' + (APP_ID === 'caisse' ? 'html.th-compact body{zoom:.9}' : '');
   ['th-carre', 'th-pastille', 'th-ombre', 'th-compact'].forEach(function (k) { R.classList.remove(k); });
   if (t.forme !== 'arrondi') R.classList.add('th-' + t.forme); if (t.ombre) R.classList.add('th-ombre'); if (t.densite === 'compacte') R.classList.add('th-compact');
@@ -676,7 +688,7 @@ try { themeApply(); } catch (e) {}
 var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee761ac944bb'; // 1234
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
-var APP_VERSION = 'v23'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v24'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -851,7 +863,7 @@ function dayFile(date) {
 }
 
 
-var GH_REPO = DEMO_SALES_REPO;          // ex. 'compte/ventes' (dépôt privé dédié aux ventes) ; vide = fonction masquée
+var GH_REPO = DEMO_SALES_REPO;          // ex. 'scraper147/ventes' (dépôt privé dédié aux ventes) ; vide = fonction masquée
 var GH_DOSSIER = 'sapin';  // dossier de cette caisse dans le dépôt des ventes (ex. 'bar', 'sapin')
 var CLE_CHIFFREE = { demo: true }; // démo : pas de jeton, les envois vont au serveur local   // clé chiffrée des caisses (app admin > Préparer la clé chiffrée) ; null = fonction masquée
 var GH_KEY = STORE_KEY + '-github';
@@ -1834,10 +1846,10 @@ var TK_W = 48; // caractères par ligne (police A) : 48 en 80 mm, 32 en 58 mm (r
 /* ---------- Ticket réglé dans l'App admin › Gestion d’événement › Ticket ----------
    ticket.json (format agri-garden-caisse/ticket) à côté de catalogue.json, publié par l'Admin, jamais dans le paquet.
    Lu au démarrage, au retour du réseau, à « Vérifier le catalogue » et toutes les 30 s au premier plan ; nouvelle version
-   installée sans demander ; copie gardée (clé STORE_KEY-ticket) pour imprimer hors ligne ; 404 ou format inconnu →
+   installée sans demander ; copie gardée (clé demo-caisse-ticket) pour imprimer hors ligne ; 404 ou format inconnu →
    retour au ticket intégré (TICKET ci-dessus). Fusion champ par champ avec les valeurs par défaut. */
 var TK_KEY = STORE_KEY + '-ticket';
-var TK_DEF = { logoTaille: 'moyen', logo: '', nom: '', nomGrand: false, entete: 'centre',
+var TK_DEF = { logoTaille: 'moyen', logo: '', nom: 'Caisse Démo', nomGrand: false, entete: 'centre',
   activite: TICKET.activite, adresse: TICKET.adresse.slice(), telephone: TICKET.telephone, email: TICKET.email, tva: TICKET.tva, site: TICKET.site,
   messageEntete: '', afficher: { numero: true, date: true, pdv: true, nbArticles: true, paiement: true, rendu: true },
   separateur: '-', tauxTVA: 0, merci: TICKET.merci, saison: '', saisonDu: '', saisonAu: '',
@@ -1909,12 +1921,12 @@ function tkPrepLogo() {
       LOGO_RASTER = { w: w, h: h, data: btoa(s) };
       if (S.modal === 'tkprev' || S.modal === 'cx') render();
     };
-    img.src = TKT.logo || LOGO_FULL;
+    img.src = themeLogo('ticket');
   } catch (e) {}
 }
 /* ---------- Offres (App admin › Gestion d’événement › Offres) ----------
    offres.json (format agri-garden-caisse/offres) à côté de catalogue.json, publié par l'Admin, jamais dans le paquet.
-   Lu avec ticket.json ; nouvelle version installée sans demander ; copie STORE_KEY-offres pour le hors ligne ;
+   Lu avec ticket.json ; nouvelle version installée sans demander ; copie demo-caisse-offres pour le hors ligne ;
    404 / format inconnu → aucune offre. Dans le panier : ligne offerte séparée à 0 € (quantité = min(articles, maxParVente, reste)).
    Reste = quantite − pièces offertes dans les ventes non annulées du stand (tablette + fichiers du dépôt déjà résumés pour le stock). */
 var OFR_KEY = STORE_KEY + '-offres';
@@ -1922,7 +1934,7 @@ var OFC = null; // { version, offres }
 try { OFC = JSON.parse(localStorage.getItem(OFR_KEY) || 'null'); if (!OFC || !Array.isArray(OFC.offres)) OFC = null; } catch (e) { OFC = null; }
 function ofNum(x) { if (x === null || x === undefined || x === '') return null; var n = Number(x); return isFinite(n) && n >= 0 ? Math.floor(n) : null; }
 function activeOffers() {
-  if (!FEAT('offres') || !OFC || !S.placeId) return []; // v23 : fonctionnalité « offres » (profil)
+  if (!FEAT('offres') || !OFC || !S.placeId) return []; // offres : fonctionnalité (v23)
   var t = today();
   return OFC.offres.filter(function (o) {
     return o && typeof o === 'object' && o.actif === true && o.id && o.produitId && o.pdv && o.pdv.id === S.placeId &&
@@ -1976,17 +1988,11 @@ function loadOffres(manual) {
     })
     .catch(function () {});
 }
-/* Réglages du ticket : Admin › Paramètres › Apparence du ticket (theme.json), même forme que ticket.json de la v47 */
-function tkFromTheme() {
-  var t = themeGet(), tk = t.ticket || {}, o = {};
-  Object.keys(tk).forEach(function (k) { o[k] = tk[k]; });
-  o.nom = t.nom || ''; o.qrLien = tk.qr || ''; o.adresse = (tk.adresse || []).slice(0, 2);
-  return o;
-}
-function tkApply() { themeTicket(); TKT = tkMerge(tkFromTheme()); TKT.logo = themeLogo('ticket'); TK_W = TKT.papier === '58' ? 32 : 48; tkPrepLogo(); }
+function tkFromTheme() { var t = themeGet(), k = t.ticket; return { logoTaille: k.logoTaille, nom: t.nom, nomGrand: k.nomGrand, entete: k.entete, activite: k.activite, adresse: k.adresse, telephone: k.telephone, email: k.email, tva: k.tva, site: k.site,
+  messageEntete: k.messageEntete, afficher: k.afficher, separateur: k.separateur, tauxTVA: k.tauxTVA, merci: k.merci, saison: k.saison, saisonDu: k.saisonDu, saisonAu: k.saisonAu, message: k.message || '', qrLien: k.qr, qrTexte: k.qrTexte, mention: k.mention, papier: k.papier }; }
+function tkApply() { TKT = tkMerge(tkFromTheme()); TK_W = TKT.papier === '58' ? 32 : 48; tkPrepLogo(); }
 tkApply();
-function loadTicket(manual) {
-  return; // app partagée : pas de ticket.json, le ticket vient de l’Apparence du ticket (theme.json, relu avec config.json)
+function loadTicket(manual) { return; // ticket : Admin › Paramètres › Apparence du ticket (theme.json), pas de ticket.json
   if (navigator.onLine === false) return;
   fetch('ticket.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) {
@@ -2112,7 +2118,6 @@ function ticketLivXml(v) {
 }
 /* Aperçu : rendu en page web du document envoyé à l'imprimante (mêmes données que l'impression) */
 window.caisseTicketApercu = function () { return ticketHtml(ticketXml(sampleSale(), { apercu: true, recu: 20 })); }; // aperçu (tests)
-window.caisseTest = { etat: function () { return S; }, ticketXml: function (v, o) { return ticketXml(v, o || {}); }, lineTotal: function (l) { return lineTotal(l); }, today: function () { return today(); } }; // lecture seule (tests)
 function ticketHtml(xml) {
   var doc = new DOMParser().parseFromString('<r xmlns="' + EPOS_NS + '">' + xml + '</r>', 'text/xml');
   var stt = { align: 'left', em: false, dw: false, dh: false, reverse: false }, out = '', line = '';
@@ -3092,7 +3097,7 @@ function vTkPrev() {
       return '<button class="tkitem' + (s.id === v.id ? ' on' : '') + '" data-a="tkSel" data-v="' + esc(s.id) + '"><span><strong>' + s.horodatage.slice(11, 16) + '</strong> · ' + esc(s.lignes.map(function (l) { return l.quantite + ' × ' + l.libelle; }).join(', ')) + (s.annulation ? ' <em style="color:var(--red)">(annulée)</em>' : '') + '</span><strong style="white-space:nowrap">' + money(s.total) + '</strong></button>';
     }).join('') : '<div class="sub">Aucune vente ce jour-là : aperçu sur une vente d\u2019exemple.</div>') + '</div>' +
     '<div class="seg" style="align-self:flex-start"><button class="' + (S.tkDup ? '' : 'on') + '" data-a="tkDup" data-v="0">Ticket</button><button class="' + (S.tkDup ? 'on' : '') + '" data-a="tkDup" data-v="1">Duplicata</button></div>' +
-    '<div class="sub">' + 'Ticket réglé dans l\u2019Admin (Paramètres › Apparence du ticket) ; les mentions « [à compléter] » ne sont pas imprimées tant qu\u2019elles sont vides.' + (opts.recu ? ' Montant reçu d\u2019exemple : ' + money(opts.recu) + '.' : '') + '</div>' +
+    '<div class="sub">' + (TKC ? 'Ticket réglé dans l\u2019App admin (Gestion d’événement › Ticket), version ' + esc(String(TKC.version)) + '.' : 'Ticket intégré : les mentions « [à compléter] » ne sont pas imprimées tant qu\u2019elles sont vides.') + (opts.recu ? ' Montant reçu d\u2019exemple : ' + money(opts.recu) + '.' : '') + '</div>' +
     '</div>';
   return '<div class="overlay"><div class="modal" style="width:min(980px,98vw);max-height:96%"><div class="row"><h2>Aperçu du ticket</h2><div style="display:flex;gap:8px">' +
     (prConfigured() && !v.exemple ? '<button class="btn" data-a="tkPrint"' + (S.prBusy ? ' disabled' : '') + '>Imprimer</button>' : '') + '<button class="btn" data-a="close">Fermer</button></div></div>' +
@@ -3276,8 +3281,8 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 setTimeout(function () { cfgCheck(false); }, 400);
 setTimeout(profilCheck, 0);
 function render() {
-  if (S.tab === 'cmd' && !FEAT('commandesCaisse')) S.tab = 'caisse';
   if (S.screen === 'pos') applyOffers();
+  if (S.tab === 'cmd' && !FEAT('commandesCaisse')) S.tab = 'caisse';
   var act = document.activeElement, f = act && act.dataset ? act.dataset.f : null, pos = f ? act.selectionStart : null;
   var keep = {}; app.querySelectorAll('[data-keep]').forEach(function (el) { keep[el.dataset.keep] = el.scrollTop; });
   var html = S.screen === 'home' ? vHome() : S.screen === 'setup' ? vSetup() : vPos();

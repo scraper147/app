@@ -1,4 +1,4 @@
-/* caisse · admin · v23 — code commun à tous les amis */
+/* caisse · admin · v24 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -14,6 +14,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    ventes envoyées, stock, fichiers de caisse. Aucun jeton, aucun compte. */
 /* Utilisateur (client.js du dossier de l'utilisateur) et préfixe de TOUTES les clés de mémoire : plusieurs utilisateurs
    partagent l'adresse scraper147.github.io, leurs données ne doivent jamais se mélanger. */
+/* v24 : <client>/client.js (window.CAISSE_CLIENT : nom, logo, données, clé, apps) + <client>/<app>/app.js (window.CAISSE_APP).
+   Admin unique du client (<client>/admin/) : l'app gérée vient de ?app=…, sinon de la dernière ouverte sur l'appareil, sinon la première. */
+(function () {
+  var C = window.CAISSE_CLIENT; if (!C) return;
+  var app = window.CAISSE_APP, apps = Array.isArray(C.apps) ? C.apps : [];
+  if (!app) {
+    var q = /[?&]app=([^&#]+)/.exec(location.search), want = q ? decodeURIComponent(q[1]) : '', last = '';
+    try { last = localStorage.getItem('caisse:' + C.id + ':admin-app') || ''; } catch (e) {}
+    app = apps.filter(function (a) { return a.id === want; })[0] || apps.filter(function (a) { return a.id === last; })[0] || apps[0] || { id: '_', nom: '', type: 'simple', vide: true };
+    try { if (!app.vide) localStorage.setItem('caisse:' + C.id + ':admin-app', app.id); } catch (e) {}
+    window.ADMIN_APP = app;
+  }
+  window.CLIENT = { id: app.id, nom: app.nom, type: app.type === 'soiree' ? 'soiree' : 'simple', client: C.id, nomClient: C.nom || '', chemin: C.id + '/' + app.id, racine: '../',
+    donnees: C.donnees === 'github' ? 'github' : 'local', cle: C.cle || null, logoClient: C.logo || '', apps: apps, vide: !!app.vide };
+})();
 var CLIENT = window.CLIENT || { id: 'demo', donnees: 'local' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
@@ -28,7 +43,7 @@ function demoUnb64(s) { return decodeURIComponent(escape(atob(String(s).replace(
 function demoSha(text) { var h = 2166136261; for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return ('0000000' + h.toString(16)).slice(-8) + Date.now().toString(16) + Math.random().toString(16).slice(2, 10); }
 function demoPut(db, repo, path, text) { if (!db[repo]) db[repo] = {}; db[repo][path] = { sha: demoSha(text), text: text }; return db[repo][path]; }
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
-var ACCES_KEY = KP + 'acces';
+var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
 function caisseAcces() { try { var a = JSON.parse(localStorage.getItem(ACCES_KEY)); return a && a.token && a.depot ? a : null; } catch (e) { return null; } }
 function caisseNormPass(p) { return String(p || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); }
 function caisseB64d(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
@@ -161,6 +176,7 @@ if (CLIENT.donnees === 'github') { if (document.body) setTimeout(caisseUnlockScr
     hdr.Authorization = 'Bearer ' + acc.token; if (!hdr.Accept && !hdr.accept) hdr.Accept = 'application/vnd.github+json';
     var init = { method: opts.method || 'GET', headers: hdr, body: opts.body, cache: 'no-store' };
     var repo = m && decodeURIComponent(m[1]), pre = repo && GH_MAP[repo];
+    if (pre != null && CLIENT.client) pre = CLIENT.id + '/' + pre; // v24 : un dossier par app dans le dépôt privé du client
     if (!m || pre == null) return realFetch('https://api.github.com' + path, init);
     var rest = m[2] || '', base = 'https://api.github.com/repos/' + acc.depot;
     if (!rest) return realFetch(base, init);
@@ -239,9 +255,6 @@ function demoSeed() {
       produits: k.produits.map(function (p, j) { return { id: p[0], libelle: p[1], prix: p[2], ordre: j + 1, actif: true }; }) }; }) };
   var db = {};
   demoPut(db, DEMO_CAT_REPO, 'catalogue.json', JSON.stringify(cat, null, 1) + '\n');
-  /* Offre d'exemple (visible si la fonctionnalité « Offres » est active) : 1 gobelet offert par vente au stand principal, 20 au total */
-  demoPut(db, DEMO_CAT_REPO, 'offres.json', JSON.stringify({ format: 'agri-garden-caisse/offres', formatVersion: 1, version: 1, majLe: demoIso(start) + 'T09:00:00.000Z', majPar: 'admin',
-    offres: [{ id: 'offre-gobelet', libelle: 'Gobelet offert', produitId: 'gobelet', pdv: { id: 'pdv1', nom: 'Stand principal' }, quantite: 20, maxParVente: 1, du: '', au: '', actif: true, prixNormal: 1, creeLe: demoIso(start) + 'T09:00:00.000Z' }] }, null, 1) + '\n');
   var PROD = [], LIV = { id: 'livraison', libelle: 'Livraison', prix: 10, cat: 'Services' }; CATS.forEach(function (k) { if (k.id !== 'services') k.produits.forEach(function (p) { PROD.push({ id: p[0], libelle: p[1], prix: p[2], cat: k.nom }); }); });
   /* Stock : livraison au début, un transfert entre stands */
   var arts = {}; PROD.forEach(function (p) { arts[p.id] = { libelle: p.libelle, categorie: p.cat }; });
@@ -359,7 +372,7 @@ var FEATURES = [
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
     { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
-    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Onglet Offres de l’Admin (Gestion d’événement) : un article offert sur un stand, un nombre au total et par vente, des dates. La caisse ajoute une ligne offerte à 0 € tant qu’il en reste.', off: true } ] },
+    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Article offert automatiquement sur un stand (ex. 1 par vente, 50 au total), réglé dans Gestion d’événement › Offres.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
@@ -548,7 +561,7 @@ function themeGet() {
       logo: tk.logo || '', logoTaille: ['aucun', 'petit', 'grand'].indexOf(tk.logoTaille) >= 0 ? tk.logoTaille : 'moyen', entete: tk.entete === 'gauche' ? 'gauche' : 'centre', nomGrand: !!tk.nomGrand,
       separateur: ['-', '.', '=', '*', '~'].indexOf(tk.separateur) >= 0 ? tk.separateur : '-', papier: tk.papier === '58' ? '58' : '80',
       afficher: { numero: af.numero !== false, date: af.date !== false, pdv: af.pdv !== false, nbArticles: af.nbArticles !== false, paiement: af.paiement !== false, rendu: af.rendu !== false },
-      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', message: tk.message || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '' } };
+      tauxTVA: Math.max(0, +tk.tauxTVA || 0), messageEntete: tk.messageEntete || '', saison: tk.saison || '', saisonDu: tk.saisonDu || '', saisonAu: tk.saisonAu || '', qr: tk.qr || '', qrTexte: tk.qrTexte || '', message: tk.message || '' } };
 }
 /* Message saisonnier : dates JJ/MM (ou MM-JJ), période qui peut passer le 31/12 */
 /* Couleurs de la Caisse Soirée (valeurs effectives) : par défaut Entrées = couleur principale éclaircie, Tickets vert, Boissons ambre */
@@ -617,8 +630,7 @@ function themeApply() {
     if (t.barre) css += 'html:root:not([data-theme="dark"]) .header{background:' + t.barre + ';color:' + thInk(t.barre) + '}html:root:not([data-theme="dark"]) .header .sub,html:root:not([data-theme="dark"]) .header small{color:' + thInk(t.barre) + ';opacity:.8}';
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
-    /* tuiles compactes (v23, Caisse v45) : hauteur minimale au lieu de fixe, pour que la photo, le restant et l'offre ne soient pas coupés */
-    css += '.prod{position:relative;overflow:hidden;height:auto;min-height:96px}.prod.ph{min-height:164px;padding-top:0}.prod .pph{width:calc(100% + 26px);margin:0 -13px 6px;height:72px;object-fit:cover;display:block}';
+    css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
   } else if (APP_ID === 'admin') {
     css += 'html:root:not([data-theme="dark"]){' + (t.fond ? '--bg:' + t.fond + ';' : '') + (t.tuile ? '--surface:' + t.tuile + ';' : '') + (t.barre ? '--band:' + t.barre + ';--band-ink:' + thInk(t.barre) + ';--band-muted:' + thMix(thInk(t.barre), t.barre, .35) + ';--band-line:' + thMix(t.barre, thInk(t.barre), .18) + ';' : '') + '}';
@@ -630,7 +642,7 @@ function themeApply() {
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
   css += 'html.th-carre *:not(.cbadge):not(.dot):not(.sw){border-radius:3px!important}' +
-    'html.th-pastille :is(button:not(.prod):not(.mtile):not(.mod),.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
+    'html.th-pastille :is(button,.btn,.cat,.rchip,.small,.free,.apb,select,input[type=text],input[type=password],input[type=search]){border-radius:999px!important}html.th-pastille :is(.prod,.mtile,.mod,section,.card,.modal){border-radius:24px!important}' +
     'html.th-ombre :is(.prod,.mtile,.mod,section,.cat,.card,.evcard,.modal){box-shadow:0 4px 14px rgba(0,0,0,.10)!important}' + (APP_ID === 'caisse' ? 'html.th-compact body{zoom:.9}' : '');
   ['th-carre', 'th-pastille', 'th-ombre', 'th-compact'].forEach(function (k) { R.classList.remove(k); });
   if (t.forme !== 'arrondi') R.classList.add('th-' + t.forme); if (t.ombre) R.classList.add('th-ombre'); if (t.densite === 'compacte') R.classList.add('th-compact');
@@ -677,7 +689,7 @@ var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee7
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'demo'); localStorage.setItem(KP + 'admin-gh-tokens', '["demo"]'); } } catch (e) {}
-var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la Caisse
+var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
 var THEME_KEY = KP + 'admin-theme';
 try { document.documentElement.setAttribute('data-theme', themeGet().mode === 'sombre' ? 'dark' : 'light'); } catch (e) {}
 
@@ -1430,7 +1442,7 @@ var MOD = 'accueil';
 var SUBS = {
   bar: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }],
   chloro: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderStock(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }],
-  sapin: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'offres', nom: 'Offres', render: function () { renderSapOffres(); } }, { id: 'stock', nom: 'Stock', render: function () { renderSapStock(); } }, { id: 'caisse', nom: 'Caisse', render: function () { renderSapCaisse(); } }, { id: 'commandes', nom: 'Commandes', render: function () { renderSapCommandes(); } }, { id: 'factures', nom: 'Factures', render: function () { renderSapFactures(); } }, { id: 'livraisons', nom: 'Livraisons', render: function () { renderSapLivraisons(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }, { id: 'hist', nom: 'Historique de vente', render: function () { renderSapHist(); } }]
+  sapin: [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'offres', nom: 'Offres', render: function () { renderSapOffres(); } }, { id: 'stock', nom: 'Stock', render: function () { renderSapStock(); } }, { id: 'caisse', nom: 'Caisse', render: function () { renderSapCaisse(); } }, { id: 'commandes', nom: 'Commandes', render: function () { renderSapCommandes(); } }, { id: 'factures', nom: 'Factures', render: function () { renderSapFactures(); } }, { id: 'livraisons', nom: 'Livraisons', render: function () { renderSapLivraisons(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }, { id: 'hist', nom: 'Historique de vente', render: function () { renderSapHist(); } }, { id: 'ticket', nom: 'Ticket', render: function () { renderSapTicket(); } }]
 };
 var SUB = { bar: 'catalogue', chloro: 'catalogue', sapin: 'catalogue' };
 /* Anciennes adresses (#bilan, #catalogue, #stock) : renvoyées vers le nouveau menu */
@@ -1468,6 +1480,26 @@ function hashPart(h) {
   return p[0];
 }
 function curSub() { return SUBS[MOD] ? SUB[MOD] : null; }
+/* Barre des apps du client : une ligne par app (Caisse ou Soirée), l'app gérée en évidence ; changer d'app recharge l'Admin (?app=…) */
+function adminSide() {
+  if (!CLIENT.client || document.getElementById('aside')) return;
+  var apps = CLIENT.apps || [], here = location.pathname, hash = location.hash || '';
+  var css = '<style>#aside{position:fixed;left:0;top:0;bottom:0;width:232px;z-index:60;background:var(--band);color:var(--band-ink,#EEF2F7);border-right:1px solid var(--band-line);display:flex;flex-direction:column;overflow:auto;font-family:var(--text)}' +
+    '#aside .ah{padding:16px 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--band-line)}#aside .ah img{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#fff}#aside .ah b{font-size:15px;line-height:1.2}' +
+    '#aside .al{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.65;padding:14px 16px 6px}#aside a.ap{display:flex;flex-direction:column;gap:2px;padding:10px 16px;color:inherit;text-decoration:none;border-left:4px solid transparent}' +
+    '#aside a.ap:hover{background:rgba(255,255,255,.06)}#aside a.ap.on{background:rgba(255,255,255,.1);border-left-color:var(--gold)}#aside a.ap b{font-size:15px}#aside a.ap small{opacity:.7;font-size:12px}#aside .af{margin-top:auto;padding:12px 16px;font-size:13px;border-top:1px solid var(--band-line)}#aside .af a{color:inherit;opacity:.8}' +
+    'body{padding-left:232px}#asbtn{display:none}#asback{display:none}' +
+    '@media (max-width:900px){body{padding-left:0}#aside{transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.35)}body.asopen #aside{transform:none}body.asopen #asback{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.35)}' +
+    '#aside .ah{padding-left:62px;min-height:42px}#asbtn{display:flex;position:fixed;left:10px;top:10px;z-index:61;width:42px;height:42px;border-radius:10px;border:1px solid var(--band-line);background:var(--band);color:var(--band-ink,#EEF2F7);font-size:22px;align-items:center;justify-content:center;cursor:pointer}.shell .brand{margin-left:48px}}</style>';
+  var html = css + '<div id="asback"></div><button id="asbtn" aria-label="Apps du client">☰</button><nav id="aside" aria-label="Apps du client"><div class="ah">' + (CLIENT.logoClient ? '<img src="' + CLIENT.logoClient + '" alt="">' : '') + '<b>' + esc(CLIENT.nomClient || '') + '</b></div><div class="al">Apps</div>' +
+    (apps.length ? apps.map(function (x) { return '<a class="ap' + (x.id === CLIENT.id ? ' on' : '') + '" href="' + here + '?app=' + encodeURIComponent(x.id) + (x.id === CLIENT.id ? hash : '') + '"><b>' + esc(x.nom || x.id) + '</b><small>' + (x.type === 'soiree' ? 'Caisse Soirée' : 'Caisse') + ' · ' + esc(x.id) + '</small></a>'; }).join('')
+      : '<p style="padding:0 16px;opacity:.8;font-size:14px">Aucune app pour l’instant : elles se créent dans le SuperAdmin.</p>') +
+    '<div class="af"><a href="../">Page du client</a></div></nav>';
+  document.body.insertAdjacentHTML('beforeend', html);
+  document.getElementById('asbtn').addEventListener('click', function () { document.body.classList.toggle('asopen'); });
+  document.getElementById('asback').addEventListener('click', function () { document.body.classList.remove('asopen'); });
+}
+adminSide();
 featApply();
 (function () { var h = hashPart(location.hash); if (h && MODULES.some(function (m) { return m.id === h; })) { MOD = h; try { history.replaceState(null, '', '#' + h + (SUBS[h] ? '/' + SUB[h] : '')); } catch (e) {} } })();
 function modById(id) { return MODULES.filter(function (m) { return m.id === id; })[0]; }
@@ -1480,7 +1512,7 @@ window.addEventListener('hashchange', function () { var s0 = JSON.stringify(SUB)
 
 function vShell() {
   var tabs = [{ id: 'accueil', court: 'Accueil', ready: true, ic: 'home' }].concat(MODULES.map(function (m) { return { id: m.id, court: m.court, ready: m.ready, ic: m.id }; }));
-  return '<header class="shell"><div class="in"><div class="brand"><img src="' + (CLIENT.logoClient || themeLogo('square')) + '" alt=""><div class="name"><b>Admin</b><span>' + esc(themeGet().nom) + '</span></div>' +
+  return '<header class="shell"><div class="in"><div class="brand"><img src="' + (CLIENT.logoClient || themeLogo('square')) + '" alt=""><div class="name"><b>' + esc(CLIENT.nomClient || 'Admin') + '</b><span>' + esc(CLIENT.nomClient ? 'Admin · ' + (CLIENT.nom || '') : themeGet().nom) + '</span></div>' +
     '<button class="ghost" data-a="theme" aria-label="Changer de thème">' + (isDark() ? '☀︎ <span class="lbl">Clair</span>' : '☾ <span class="lbl">Sombre</span>') + '</button></div>' +
     '<nav class="nav" aria-label="Modules">' + tabs.map(function (t) {
       return '<button class="' + (MOD === t.id ? 'on' : '') + '" data-a="go" data-v="' + t.id + '"' + (MOD === t.id ? ' aria-current="page"' : '') + '>' + ICONS[t.ic] + esc(t.court) + (t.ready ? '' : '<span class="soon">bientôt</span>') + '</button>';
@@ -1495,7 +1527,7 @@ function bilanStatus() {
   return act.length + ' fichier' + (act.length > 1 ? 's' : '') + ' · ' + ns + ' soirée' + (ns > 1 ? 's' : '') + ' · ' + money(S.total);
 }
 function renderHome() {
-  var db = demoDb(), cat = (db[DEMO_CAT_REPO] || {})['catalogue.json'], nv = Object.keys(db[DEMO_SALES_REPO] || {}).filter(function (k) { return /^sapin\/(ventes\/)?\d{4}-\d{2}-\d{2}_/.test(k); }).length;
+  var db = demoDb(), cat = (db[DEMO_CAT_REPO] || {})['catalogue.json'], nv = Object.keys(db[DEMO_SALES_REPO] || {}).filter(function (k) { return /^sapin\/\d{4}-\d{2}-\d{2}_/.test(k); }).length;
   document.getElementById('mod').innerHTML =
     '<div class="band"><div class="home-hero"><h2>' + (SOIREE ? 'Administration de la soirée' : 'Administration de la caisse') + '</h2><p>' + (CLIENT.donnees === 'github' ? 'Les données sont enregistrées dans le dépôt privé du commerce et partagées avec toutes ses tablettes.' : 'Version de démonstration : les données restent dans ce navigateur et sont partagées avec l’app ' + (SOIREE ? 'Caisse Soirée' : 'Caisse') + ' ouverte sur le même appareil.') + '</p></div></div>' +
     '<div class="mods">' + MODULES.map(function (m) {
@@ -1508,7 +1540,7 @@ var APPS = [
   { nom: 'Caisse', url: '../caisse/', desc: 'App de vente (tablette ou téléphone)' }
 ];
 function vApps() {
-  APPS = SOIREE ? [{ nom: 'Caisse Soirée', url: '../soiree/', desc: 'Entrées, cartes à cases, boissons, préventes' }] : [{ nom: 'Caisse', url: '../caisse/', desc: 'App de vente (tablette ou téléphone)' }];
+  APPS = SOIREE ? [{ nom: 'Caisse Soirée', url: '../' + CLIENT.id + '/', desc: 'Entrées, cartes à cases, boissons, préventes' }] : [{ nom: 'Caisse', url: '../' + CLIENT.id + '/', desc: 'App de vente (tablette ou téléphone)' }];
   return '<div class="apps"><h3>Application de vente</h3><div class="apps-row">' + APPS.map(function (a) {
     return '<a class="app-link" href="' + a.url + '" target="_blank" rel="noopener"><span class="ic">' + ICONS.pdv + '</span><span class="t"><b>' + esc(a.nom) + '</b><small>' + esc(a.desc) + '</small></span><span class="go" aria-hidden="true">↗</span></a>';
   }).join('') + '</div></div>';
@@ -2086,7 +2118,7 @@ function svTidy() {
   function enc(p) { return p.split('/').map(encodeURIComponent).join('/'); }
   function next() {
     if (i >= old.length) {
-      HS.mv = { res: moved + ' fichier' + (moved > 1 ? 's' : '') + ' rangé' + (moved > 1 ? 's' : '') + ' dans le dossier des ventes' + (skipped ? ', ' + skipped + ' laissé' + (skipped > 1 ? 's' : '') + ' (déjà présent' + (skipped > 1 ? 's' : '') + ' sous le même nom)' : '') + (failed ? ', ' + failed + ' en erreur' : '') + '.' };
+      HS.mv = { res: moved + ' fichier' + (moved > 1 ? 's' : '') + ' rangé' + (moved > 1 ? 's' : '') + ' dans sapin/ventes/' + (skipped ? ', ' + skipped + ' laissé' + (skipped > 1 ? 's' : '') + ' (déjà présent' + (skipped > 1 ? 's' : '') + ' sous le même nom)' : '') + (failed ? ', ' + failed + ' en erreur' : '') + '.' };
       HS.files = null; SV.loaded = false; FA.files = null; hsList(); return;
     }
     var f = old[i++], name = f.path.split('/').pop(), np = 'sapin/ventes/' + name;
@@ -2157,8 +2189,8 @@ function renderSapHist() {
   var mv = HS.mv;
   var tidy = !getToken() || !(nOld || mv) ? '' : '<div class="hstidy">' + (mv && mv.busy ? '<span>Rangement… ' + mv.done + ' / ' + mv.total + '</span>'
     : mv && mv.res ? '<span>' + esc(mv.res) + '</span> <button class="ghost sm" data-hs="mvOk">OK</button>'
-    : mv && mv.ask ? '<span>Déplacer ' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' vers le dossier des ventes ? Un fichier déjà présent dans ce dossier sous le même nom n’est pas touché.</span> <button class="ghost sm" data-hs="mvGo">Ranger</button> <button class="ghost sm" data-hs="mvNo">Annuler</button>'
-    : '<span>' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' de ventes à l’ancien emplacement.</span> <button class="ghost sm" data-hs="mvAsk">Ranger les anciens fichiers de ventes</button>') + '</div>';
+    : mv && mv.ask ? '<span>Déplacer ' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' de <span class="mono">sapin/</span> vers <span class="mono">sapin/ventes/</span> ? Un fichier déjà présent dans <span class="mono">sapin/ventes/</span> sous le même nom n’est pas touché.</span> <button class="ghost sm" data-hs="mvGo">Ranger</button> <button class="ghost sm" data-hs="mvNo">Annuler</button>'
+    : '<span>' + nOld + ' fichier' + (nOld > 1 ? 's' : '') + ' de ventes à l’ancien emplacement (<span class="mono">sapin/</span>).</span> <button class="ghost sm" data-hs="mvAsk">Ranger les anciens fichiers de ventes</button>') + '</div>';
   var band = '<div class="band"><div class="band-top"><h1>Historique de vente</h1></div>' + picker + tidy + '</div>';
   var main = '';
   if (!getToken()) main += '<div class="alerts"><div class="alert">Appareil verrouillé : la liste des fichiers du dépôt n’est pas disponible. <button class="btn sm" data-a="go" data-v="parametres">Déverrouiller</button> Vous pouvez aussi ouvrir un fichier de l’appareil.</div></div>';
@@ -2194,7 +2226,7 @@ function vSapHist(d) {
     if (an) notes.push('<span class="hsann">Annulée à ' + esc(String(an.horodatage || '').slice(11, 16)) + (an.horodatage && an.horodatage.slice(0, 10) !== day ? ' le ' + esc(hsDm(an.horodatage)) : '') + (an.motif ? ' · ' + esc(an.motif) : '') + '</span>');
     return '<div class="hsale' + (an ? ' cancelled' : '') + '"><span class="hh"><b>' + esc(v.horodatage.slice(11, 16)) + '</b><small>n° ' + esc(hsNum(v.id)) + '</small></span>' +
       '<div class="hl">' + lines.join('') + notes.join('') + '</div><span class="hpm">' + hsPay(v.paiement) + '</span><span class="htt">' + money(+v.total || 0) + '</span></div>';
-  }).join('') + '</div>' + (HS.name ? '<p class="hint">Fichier : ' + esc(String(HS.name).replace(/^sapin\//, '')) + '</p>' : '') + '</section>';
+  }).join('') + '</div>' + (HS.name ? '<p class="hint">Fichier : ' + esc(HS.name) + '</p>' : '') + '</section>';
   return h;
 }
 document.addEventListener('click', function (e) {
@@ -2745,7 +2777,7 @@ function coCsv() {
     var cl = c.client || {};
     rows.push([c.numero || '', coStatut(c.statut), cl.nom || '', cl.tel || '', cl.email || '', c.mode === 'retrait' ? 'Retrait' : 'Livraison', c.mode === 'retrait' ? (c.retrait && c.retrait.stand && c.retrait.stand.nom) || '' : (c.livraison && c.livraison.adresse) || '', coDate(c), c.livraison && c.livraison.creneau || '', (c.lignes || []).map(function (l) { return l.quantite + ' x ' + l.libelle; }).join(', '), +c.total || 0, c.paye && +c.paye.montant || 0, c.paye && c.paye.mode || '', coReste(c), c.note || '', c.encaissement ? [c.encaissement.pointDeVente && c.encaissement.pointDeVente.nom, c.encaissement.horodatage && String(c.encaissement.horodatage).slice(0, 16).replace('T', ' '), c.encaissement.venteId].filter(Boolean).join(' · ') : '', c.paye && Array.isArray(c.paye.paiements) ? c.paye.paiements.map(coPayTxt).join(' ; ') : '']);
   });
-  download('commandes-sapins_' + CO.year + '.csv', rows); toast('Fichier pour Excel téléchargé');
+  download('commandes_' + CO.year + '.csv', rows); toast('Fichier pour Excel téléchargé');
 }
 function coFormFrom(c) {
   var f = { id: c ? c.id : null, numero: c ? c.numero : null, nom: '', tel: '', email: '', mode: '', adresse: '', date: '', creneau: '', stand: '', q: {}, prix: {}, lib: {}, paye: '', pmode: '', statut: 'a-preparer', note: '', focus: 'coNom' };
@@ -2799,7 +2831,7 @@ document.addEventListener('keydown', function (e) {
   e.preventDefault(); var all = Array.prototype.slice.call(document.querySelectorAll('[data-coq]')), i = all.indexOf(t); if (all[i + 1]) all[i + 1].focus(); else t.blur();
 });
 
-/* ================= Factures (Caisse v36) et suivi par le patron =================
+/* ================= Factures (Caisse v36) et suivi =================
    Les données de facturation viennent des fichiers de ventes (vente.facture) ; le suivi (facture établie, payée par virement)
    est gardé à part dans sapin/factures/<AAAA>.json, jamais dans les fichiers de ventes (la tablette les réécrit en entier). */
 /* ================= Suivis tenus par l'Admin (factures, livraisons) =================
@@ -2971,7 +3003,7 @@ function faCsv() {
     var v = x.v, f = v.facture || {}, st = faStatus(v, x.day), sv = fsGet(v.id, x.day);
     rows.push([x.day, v.horodatage.slice(11, 16), x.pvNom, hsNum(v.id), v.id, f.societe || '', f.adresse || '', f.tva || '', f.email || '', faLines(v).join(', '), +v.total || 0, f.payee === false ? 'non' : 'oui', vNonPaye(v), st.t.replace(/ /g, ' '), sv.etablie ? 'oui' : '', sv.numero || '', sv.virement ? 'oui' : '', f.horodatage || '', f.modifieeLe || '']);
   });
-  download('factures-sapins_' + FA.year + (FA.f.from || FA.f.to ? '_' + (FA.f.from || 'debut') + '_' + (FA.f.to || 'fin') : '') + '.csv', rows); toast('Fichier pour Excel téléchargé');
+  download('factures_' + FA.year + (FA.f.from || FA.f.to ? '_' + (FA.f.from || 'debut') + '_' + (FA.f.to || 'fin') : '') + '.csv', rows); toast('Fichier pour Excel téléchargé');
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-fa]'); if (!b || b.disabled) return;
@@ -3098,7 +3130,7 @@ function lvCsv() {
       rows.push([x.day, kl.creneau || '', 'Commande', 'commande ' + (k.numero || ''), kc.nom || '', kl.adresse || '', kc.tel || '', (k.lignes || []).filter(function (l) { return !isLivLine(l); }).map(function (l) { return l.quantite + ' x ' + l.libelle; }).join(', '), kr > 0.004 ? 'Reste à payer' : 'Payée', kr > 0.004 ? kr : '', '', k.statut === 'livree' ? 'Livrée' : 'À livrer', '', ks.note || k.note || '']); return; }
     var v = x.v, c = v.livraison || {}, sv = LSUIVI.get(v.id, x.day), pay = lvPay(x);
     rows.push([x.day, v.horodatage.slice(11, 16), x.pvNom, hsNum(v.id), c.nom || '', c.adresse || '', c.telephone || '', lvArts(v).join(', '), pay.t.replace(/ /g, ' '), pay.k === 'np' ? vNonPaye(v) : '', v.livraisonAjoutee ? 'oui' : '', sv.livree ? 'Livrée' : 'À livrer', sv.livreeLe ? String(sv.livreeLe).slice(0, 10) : '', sv.note || '']); });
-  download('livraisons-sapins_' + LV.year + (LV.f.from || LV.f.to ? '_' + (LV.f.from || 'debut') + '_' + (LV.f.to || 'fin') : '') + '.csv', rows); toast('Liste des livraisons téléchargée');
+  download('livraisons_' + LV.year + (LV.f.from || LV.f.to ? '_' + (LV.f.from || 'debut') + '_' + (LV.f.to || 'fin') : '') + '.csv', rows); toast('Liste des livraisons téléchargée');
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-lv]'); if (!b || b.disabled) return;
@@ -3124,8 +3156,164 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.hasAttribute && e.target.hasAttribute('data-lv-n')) e.target.blur(); });
 
-/* ================= Gestion d’événement › Offres (ex. 1 gobelet offert par vente, 20 au total, sur un stand) =================
-   Fichier offres.json publié à côté de catalogue.json (dépôt virtuel DEMO_CAT_REPO) ; la Caisse l'applique si la fonctionnalité « offres » est active.
+/* ================= Gestion d’événement › Ticket : apparence du ticket de la Caisse =================
+   Fichier ticket.json publié dans le dépôt de la caisse, à côté de catalogue.json : la caisse le relit
+   avec le catalogue. Rien de secret (tout est imprimé sur le ticket). Publication automatique ~1,5 s après une modification. */
+var TK_FMT = 'agri-garden-caisse/ticket', TK_FILE = 'ticket.json', TK_DRAFT = KP + 'admin-ticket-brouillon';
+var TK_DEF = { logoTaille: 'moyen', logo: '', nom: 'Caisse', nomGrand: false, entete: 'centre',
+  activite: '', adresse: [], telephone: '', email: '', tva: '', site: '',
+  messageEntete: '', afficher: { numero: true, date: true, pdv: true, nbArticles: true, paiement: true, rendu: true },
+  separateur: '-', tauxTVA: 0, merci: 'Merci et joyeuses fêtes !', saison: '', saisonDu: '', saisonAu: '',
+  message: '', qrLien: '', qrTexte: '', mention: 'Ce ticket n’est pas une facture.', papier: '80' };
+var TK = { loaded: false, loading: false, sha: null, version: 0, pub: null, draft: null, pending: false, busy: false, err: null, loadErr: null, timer: null, publieLe: null };
+var LOGO_TK_PREV = 'data:image/png;base64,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';
+function tkNorm(t) {
+  var o = clone(TK_DEF); t = t && typeof t === 'object' ? t : {};
+  Object.keys(TK_DEF).forEach(function (k) { if (t[k] === undefined) return; if (k === 'afficher') Object.keys(TK_DEF.afficher).forEach(function (a) { if (t.afficher && t.afficher[a] !== undefined) o.afficher[a] = !!t.afficher[a]; }); else if (k === 'adresse') o.adresse = [String((t.adresse || [])[0] || ''), String((t.adresse || [])[1] || '')]; else o[k] = t[k]; });
+  if (['aucun', 'petit', 'moyen', 'grand'].indexOf(o.logoTaille) < 0) o.logoTaille = 'moyen';
+  if (o.papier !== '58') o.papier = '80'; if (o.entete !== 'gauche') o.entete = 'centre'; if (!/^[-.=*~]$/.test(o.separateur)) o.separateur = '-';
+  o.tauxTVA = Math.max(0, Math.min(30, +o.tauxTVA || 0));
+  return o;
+}
+function tkCur() { return TK.draft || TK.pub || clone(TK_DEF); }
+function tkLoad() {
+  if (TK.loading) return; TK.loading = true; TK.loadErr = null;
+  try { var d = JSON.parse(lsGet(TK_DRAFT) || 'null'); if (d && d.t) { TK.draft = tkNorm(d.t); TK.pending = true; } } catch (e) {}
+  ghFetch('/repos/' + SAPIN_REPO + '/contents/' + TK_FILE, {}, getToken()).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
+    .then(function (r) {
+      TK.loading = false; TK.loaded = true; TK.sha = r.sha;
+      if (r.json && r.json.format === TK_FMT) { TK.pub = tkNorm(r.json.ticket); TK.version = +r.json.version || 0; TK.publieLe = r.json.majLe || null; } else TK.pub = null;
+      render(); if (TK.pending) tkSchedule(300);
+    }, function (e) { TK.loading = false; TK.loaded = true; TK.loadErr = ghErrText(e, 'de lire'); render(); });
+}
+function tkSet(path, v) {
+  var t = clone(tkCur()), k = path.split('.');
+  if (k[0] === 'adr1' || k[0] === 'adr2') t.adresse[k[0] === 'adr1' ? 0 : 1] = v;
+  else if (k[0] === 'afficher') t.afficher[k[1]] = !!v;
+  else t[k[0]] = k[0] === 'tauxTVA' ? (v === '' ? 0 : +v) : v;
+  TK.draft = tkNorm(t); TK.pending = true; TK.err = null; lsSet(TK_DRAFT, JSON.stringify({ t: TK.draft }));
+  tkRefresh(); tkSchedule(1500);
+}
+function tkSchedule(ms) { clearTimeout(TK.timer); TK.timer = setTimeout(tkPublish, ms); }
+function tkPublish() {
+  if (!TK.pending) return;
+  if (TK.busy) { tkSchedule(800); return; }
+  if (!getToken()) { TK.err = 'Appareil verrouillé : déverrouillez-le dans Paramètres pour publier.'; tkRefresh(); return; }
+  TK.busy = true; tkRefresh();
+  var snap = JSON.stringify(TK.draft), url = '/repos/' + SAPIN_REPO + '/contents/' + TK_FILE;
+  ghFetch(url, {}, getToken()).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
+    .then(function (r) {
+      var v = Math.max(r.json && +r.json.version || 0, TK.version || 0) + 1, file = { format: TK_FMT, formatVersion: 1, version: v, majLe: new Date().toISOString(), majPar: 'admin', ticket: JSON.parse(snap) };
+      var body = { message: 'Ticket v' + v + ' (Admin)', content: utf8b64(JSON.stringify(file, null, 1) + '\n') }; if (r.sha) body.sha = r.sha;
+      return ghFetch(url, { method: 'PUT', body: JSON.stringify(body) }, getToken()).then(function (res) { return { file: file, sha: res && res.content && res.content.sha }; });
+    })
+    .then(function (x) {
+      TK.busy = false; TK.version = x.file.version; TK.publieLe = x.file.majLe; TK.sha = x.sha || TK.sha; TK.pub = tkNorm(x.file.ticket);
+      if (JSON.stringify(TK.draft) === snap) { TK.pending = false; TK.draft = null; lsSet(TK_DRAFT, null); } else tkSchedule(300);
+      tkRefresh();
+    }, function (e) { TK.busy = false; TK.err = e && e.status === 409 ? 'Conflit : réessai…' : ghErrText(e, 'de publier'); if (e && (e.status === 409 || e.status === 422)) tkSchedule(800); tkRefresh(); });
+}
+window.addEventListener('online', function () { if (TK.pending) tkSchedule(300); });
+function tkStatus() {
+  if (TK.busy) return '<span class="faint">Publication…</span>';
+  if (TK.pending) return '<span class="warnt">Pas encore publié' + (TK.err ? ' : ' + esc(TK.err) : '') + '</span> <button class="btn sm" data-tk="pub">Publier maintenant</button>';
+  if (TK.version) return '<span class="good">Publié pour les caisses · version ' + TK.version + (TK.publieLe ? ' du ' + esc(dmy(TK.publieLe.slice(0, 10)).slice(0, 5)) + ' à ' + esc(new Date(TK.publieLe).toTimeString().slice(0, 5)) : '') + '</span>';
+  return '<span class="faint">Rien de publié : les caisses gardent leur ticket intégré (valeurs ci-dessous).</span>';
+}
+function tkRefresh() { var p = document.getElementById('tkPrev'); if (p) p.innerHTML = vTkPreview(tkCur()); var s = document.getElementById('tkStatus'); if (s) s.innerHTML = tkStatus(); }
+/* Aperçu : même mise en page que la Caisse (vente d'exemple : 2 articles, livraison, payé en cash) */
+function vTkPreview(T) {
+  var W = T.papier === '58' ? 32 : 48, sep = Array(W + 1).join(T.separateur), sep2 = Array(W + 1).join('='), A = T.afficher, al = T.entete === 'gauche' ? 'left' : 'center';
+  var lw = { petit: 45, moyen: 66, grand: 88 }[T.logoTaille] || 66;
+  function row(a, b, cls) { return '<div class="tkrow' + (cls ? ' ' + cls : '') + '"><span>' + esc(a) + '</span><span>' + esc(b) + '</span></div>'; }
+  function opt(v, lab) { return v ? '<div>' + esc(v) + '</div>' : '<div class="tkmiss">[' + lab + ' à compléter]</div>'; }
+  var saisonOn = T.saison && tkSaisonActive(T);
+  var h = '<div class="tkpap" style="max-width:' + (W === 32 ? 230 : 320) + 'px"><div style="text-align:' + al + '">' +
+    (T.logoTaille !== 'aucun' ? '<img src="' + (T.logo || LOGO_TK_PREV) + '" alt="" style="width:' + lw + '%;filter:grayscale(1) contrast(1.5)">' : '') +
+    (T.logoTaille === 'aucun' || T.nomGrand ? '<div class="tkbig">' + esc(T.nom || 'Caisse') + '</div>' : '') +
+    (T.activite ? '<div><b>' + esc(T.activite) + '</b></div>' : '') + opt(T.adresse[0], 'Adresse') + (T.adresse[1] ? '<div>' + esc(T.adresse[1]) + '</div>' : '') +
+    opt(T.telephone, 'Téléphone') + opt(T.email, 'E-mail') + opt(T.tva ? 'TVA ' + T.tva : '', 'N° TVA') + (T.site ? '<div>' + esc(T.site) + '</div>' : '') +
+    (T.messageEntete ? '<div style="margin-top:6px"><b>' + esc(T.messageEntete) + '</b></div>' : '') + '</div><br>' +
+    (A.numero || A.date ? row(A.numero ? 'Ticket n° 12' : '', A.date ? '05/12/2026 14:32' : '') : '') + (A.pdv ? '<div class="tkl">Point de vente : Stand 1</div>' : '') +
+    '<div class="tksep">' + sep2 + '</div>' + '<div class="tkl">Article A</div>' + row('   2 x 49,00', '98,00') + row('Article B', '10,00') + '<div class="tkl">----------</div>' + row('Livraison', '5,00') +
+    '<div class="tksep">' + sep + '</div>' + row('TOTAL', '113,00 EUR', 'tktot') + (T.tauxTVA > 0 ? row('dont TVA ' + String(T.tauxTVA).replace('.', ',') + ' %', money(113 - 113 / (1 + T.tauxTVA / 100)).replace(/\s?€/, '')) : '') +
+    (A.nbArticles ? '<div class="tkl">4 articles</div>' : '') + '<div class="tksep">' + sep + '</div>' + (A.paiement ? row('Cash', '113,00') : '') + (A.rendu ? row('Reçu', '120,00') + row('Rendu', '7,00') : '') + '<br>' +
+    '<div style="text-align:center">' + (T.saison ? '<div><b>' + esc(T.saison) + '</b>' + (saisonOn ? '' : ' <span class="tkmiss">(hors période)</span>') + '</div>' : '') +
+    (T.merci ? '<div><b>' + esc(T.merci) + '</b></div>' : '') + (T.message ? '<div class="tkmsg">' + esc(T.message).replace(/\n/g, '<br>') + '</div>' : '') +
+    (T.qrLien ? '<div><span class="tkqr" title="' + esc(T.qrLien) + '">QR</span></div>' + (T.qrTexte ? '<div>' + esc(T.qrTexte) + '</div>' : '') : '') +
+    (T.mention ? '<div class="tkmiss" style="font-style:normal">' + esc(T.mention) + '</div>' : '') + '</div></div>';
+  return h;
+}
+function tkSaisonActive(T) {
+  if (!T.saisonDu || !T.saisonAu) return true;
+  function md(s) { var m = /^(\d{1,2})\/(\d{1,2})$/.exec(String(s).trim()); return m ? (+m[2]) * 100 + (+m[1]) : null; }
+  var a = md(T.saisonDu), b = md(T.saisonAu), d = new Date(), n = (d.getMonth() + 1) * 100 + d.getDate();
+  if (a == null || b == null) return true; return a <= b ? n >= a && n <= b : n >= a || n <= b;
+}
+function renderSapTicket() {
+  var el = document.getElementById('mod');
+  if (!TK.loaded && !TK.loading) { if (getToken()) { tkLoad(); } else { TK.loaded = true; try { var d0 = JSON.parse(lsGet(TK_DRAFT) || 'null'); if (d0 && d0.t) { TK.draft = tkNorm(d0.t); TK.pending = true; } } catch (e) {} } }
+  var T = tkCur();
+  function fld(lab, path, val, ph, extra) { return '<label class="fl">' + lab + '</label><input type="text" data-tk-f="' + path + '" value="' + esc(val == null ? '' : val) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + ' autocomplete="off">'; }
+  function sel(lab, path, val, opts) { return '<label class="fl">' + lab + '</label><select data-tk-f="' + path + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  function chk(lab, path, on) { return '<label class="tkchk"><input type="checkbox" data-tk-f="' + path + '"' + (on ? ' checked' : '') + '> ' + esc(lab) + '</label>'; }
+  function hd(x) { return '<h4 class="tkh">' + x + '</h4>'; }
+  var band = '<div class="band"><div class="band-top"><h1>Ticket</h1></div><p class="soon-lead">Apparence du ticket imprimé par la Caisse. Publié dans <span class="mono">ticket.json</span>, à côté du catalogue : les caisses le reprennent avec le catalogue.</p></div>';
+  var alerts = [];
+  if (!getToken()) alerts.push('<div class="alert">Appareil verrouillé : les modifications sont gardées ici et publiées après le déverrouillage. <button class="btn sm" data-a="go" data-v="parametres">Déverrouiller</button></div>');
+  if (TK.loadErr) alerts.push('<div class="alert err">' + TK.loadErr + ' <button class="btn sm" data-tk="reload">Réessayer</button></div>');
+  if (TK.loading) { el.innerHTML = band + '<main><section><p class="empty">Lecture du ticket publié…</p></section></main>' + vToast(); return; }
+  var form = hd('Logo et en-tête') +
+    '<label class="fl">Logo du ticket</label><div class="tkrow2"><input type="file" id="tkLogo" accept="image/*">' + (T.logo ? '<button class="btn sm danger" data-tk="logoDel">Retirer (logo de l’app)</button>' : '') + '</div><p class="hint">Sans logo propre : le logo de l’app. Préférez un logo noir sur fond blanc, bien contrasté (imprimé en noir et blanc).</p>' +
+    '<div class="tkgrid"><div>' + sel('Taille du logo', 'logoTaille', T.logoTaille, [['aucun', 'Pas de logo'], ['petit', 'Petit'], ['moyen', 'Moyen'], ['grand', 'Grand']]) + '</div><div>' + sel('En-tête', 'entete', T.entete, [['centre', 'Centré'], ['gauche', 'À gauche']]) + '</div></div>' +
+    fld('Nom en grand (sans logo, ou sous le logo)', 'nom', T.nom, 'Votre commerce') + chk('Nom en grand aussi sous le logo', 'nomGrand', T.nomGrand) +
+    hd('Coordonnées') + fld('Activité (sous le logo)', 'activite', T.activite, 'Ex. Boulangerie, food truck…') +
+    fld('Adresse, ligne 1', 'adr1', T.adresse[0], 'Rue…') + fld('Adresse, ligne 2', 'adr2', T.adresse[1], 'Code postal et commune') +
+    '<div class="tkgrid"><div>' + fld('Téléphone', 'telephone', T.telephone, '', ' inputmode="tel"') + '</div><div>' + fld('E-mail', 'email', T.email, '', ' inputmode="email"') + '</div></div>' +
+    '<div class="tkgrid"><div>' + fld('N° de TVA', 'tva', T.tva, 'BE 0000.000.000') + '</div><div>' + fld('Site', 'site', T.site, 'Vide = non imprimé') + '</div></div>' +
+    fld('Message d’en-tête', 'messageEntete', T.messageEntete, 'Ex. Bienvenue !') +
+    hd('Contenu') + '<div class="tkchks">' + chk('N° de ticket', 'afficher.numero', T.afficher.numero) + chk('Date et heure', 'afficher.date', T.afficher.date) + chk('Point de vente', 'afficher.pdv', T.afficher.pdv) +
+    chk('Nombre d’articles', 'afficher.nbArticles', T.afficher.nbArticles) + chk('Mode de paiement', 'afficher.paiement', T.afficher.paiement) + chk('Montant reçu et rendu', 'afficher.rendu', T.afficher.rendu) + '</div>' +
+    '<div class="tkgrid"><div>' + fld('TVA incluse (%)', 'tauxTVA', T.tauxTVA || '', '0 = ne pas afficher', ' inputmode="decimal"') + '</div><div>' + sel('Séparateurs', 'separateur', T.separateur, [['-', '- - - tirets'], ['.', '. . . points'], ['=', '= = = doubles'], ['*', '* * * étoiles'], ['~', '~ ~ ~ vagues']]) + '</div></div>' +
+    '<p class="hint">Toujours imprimés : articles, livraison en dernier, total, commande, livraison ajoutée, « à facturer », duplicata, vente annulée.</p>' +
+    hd('Bas du ticket') + fld('Message de fin', 'merci', T.merci, 'Ex. Merci et joyeuses fêtes !') +
+    fld('Message saisonnier', 'saison', T.saison, 'Ex. Joyeux Noël !') + '<div class="tkgrid"><div>' + fld('Du (JJ/MM)', 'saisonDu', T.saisonDu, '01/12') + '</div><div>' + fld('Au (JJ/MM)', 'saisonAu', T.saisonAu, '31/12') + '</div></div>' +
+    '<label class="fl">Texte libre</label><textarea data-tk-f="message" rows="3" maxlength="400" placeholder="Ex. Conseil : arrosez votre sapin chaque jour.">' + esc(T.message) + '</textarea>' +
+    fld('Lien du QR code', 'qrLien', T.qrLien, 'Ex. lien du formulaire newsletter') + fld('Texte sous le QR code', 'qrTexte', T.qrTexte, 'Ex. Inscrivez-vous à notre newsletter') +
+    fld('Mention', 'mention', T.mention, 'Ex. Ce ticket n’est pas une facture.') +
+    hd('Imprimante') + sel('Largeur du papier', 'papier', T.papier, [['80', '80 mm (48 caractères)'], ['58', '58 mm (32 caractères)']]) +
+    '<p class="hint">Champs vides : non imprimés. Le QR code est dessiné par l’imprimante (ici un carré « QR »). Les caisses reprennent le ticket publié à l’ouverture, avec la vérification du catalogue.</p>' +
+    '<div class="cbtns"><button class="btn" data-tk="reset">Revenir au ticket d’origine</button>' + (TK.pending && TK.pub ? '<button class="btn" data-tk="undo">Annuler les modifications non publiées</button>' : '') + '</div>';
+  el.innerHTML = band + '<main>' + (alerts.length ? '<div class="alerts">' + alerts.join('') + '</div>' : '') +
+    '<section><p class="hint" id="tkStatus">' + tkStatus() + '</p><div class="tkwrap"><div class="tkform">' + form + '</div><div class="tkside"><div class="fl">Aperçu</div><div id="tkPrev">' + vTkPreview(T) + '</div></div></div></section></main>' + vToast();
+}
+document.addEventListener('input', function (e) {
+  var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-tk-f') || t.tagName === 'SELECT' || t.type === 'checkbox') return;
+  tkSet(t.getAttribute('data-tk-f'), t.value);
+});
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t.getAttribute) return;
+  if (t.hasAttribute('data-tk-f') && (t.tagName === 'SELECT' || t.type === 'checkbox')) { tkSet(t.getAttribute('data-tk-f'), t.type === 'checkbox' ? t.checked : t.value); if (t.getAttribute('data-tk-f') === 'logoTaille') render(); }
+  else if (t.id === 'tkLogo' && t.files && t.files[0]) {
+    var fr = new FileReader(); fr.onload = function () { var im = new Image(); im.onload = function () {
+      var r = Math.min(1, 800 / im.width, 300 / im.height), cv = document.createElement('canvas'); cv.width = Math.round(im.width * r); cv.height = Math.round(im.height * r);
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+      tkSet('logo', cv.toDataURL('image/png').length > 200000 ? cv.toDataURL('image/jpeg', 0.85) : cv.toDataURL('image/png')); render(); toast('Logo du ticket remplacé');
+    }; im.onerror = function () { toast('Image illisible'); }; im.src = fr.result; }; fr.readAsDataURL(t.files[0]);
+  }
+});
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tk]'); if (!b || b.disabled) return;
+  var a = b.getAttribute('data-tk');
+  if (a === 'pub') tkPublish();
+  else if (a === 'reload') { TK.loaded = false; TK.loadErr = null; render(); }
+  else if (a === 'logoDel') { tkSet('logo', ''); render(); }
+  else if (a === 'reset') { TK.draft = clone(TK_DEF); TK.pending = true; lsSet(TK_DRAFT, JSON.stringify({ t: TK.draft })); tkSchedule(1500); render(); toast('Ticket d’origine remis'); }
+  else if (a === 'undo') { TK.draft = null; TK.pending = false; TK.err = null; lsSet(TK_DRAFT, null); clearTimeout(TK.timer); render(); toast('Modifications annulées'); }
+});
+
+/* ================= Gestion d’événement › Offres (ex. 1 article offert par vente, 50 au total, sur un stand) =================
+   Fichier offres.json publié dans le dépôt de la caisse, à côté de catalogue.json ; la Caisse l'applique.
    Ligne offerte dans une vente : { produitId, libelle, prixUnitaire: 0, quantite, total: 0, offre: { id, libelle, prixNormal } }. */
 var OF_FMT = 'agri-garden-caisse/offres', OF_FILE = 'offres.json';
 var OF = { loaded: false, loading: false, sha: null, version: 0, list: [], err: null, cat: null, catErr: null, form: null, busy: false, confirm: null, majLe: null };
@@ -3382,7 +3570,7 @@ function exampleCatalogue(repo) {
   if (false) return { format: repo.format, formatVersion: 1, version: 1, date: '2026-10-13', exemple: true,
     pointsDeVente: [{ id: 'pdv1', nom: 'Point de vente 1', actif: true }, { id: 'pdv2', nom: 'Point de vente 2', actif: true }],
     categories: [{ id: 'nord', nom: 'Nordmann', ordre: 1, actif: true, produits: [{ id: 'n1', libelle: '100–125 cm', prix: 39, ordre: 1, actif: true }, { id: 'n2', libelle: '125–150 cm', prix: 49, ordre: 2, actif: true }, { id: 'n3', libelle: '150–175 cm', prix: 59, ordre: 3, actif: true }] },
-      { id: 'acc', nom: 'Accessoires', ordre: 2, actif: true, prefixe: false, produits: [{ id: 'a1', libelle: 'Article', prix: 10, ordre: 1, actif: true }, { id: 'a2', libelle: 'Pied métal', prix: 15, ordre: 2, actif: false }] }] };
+      { id: 'acc', nom: 'Accessoires', ordre: 2, actif: true, prefixe: false, produits: [{ id: 'a1', libelle: 'Article offert', prix: 10, ordre: 1, actif: true }, { id: 'a2', libelle: 'Pied métal', prix: 15, ordre: 2, actif: false }] }] };
   return { format: repo.format, formatVersion: 1, version: 1, date: '2026-10-16', exemple: true,
     pointsDeVente: [{ id: 'pdv1', nom: 'Bar 1', actif: true }, { id: 'pdv2', nom: 'Bar 2', actif: true }],
     categories: [
@@ -3823,7 +4011,7 @@ function thModele(id) {
   ['couleur', 'accent', 'fond', 'barre', 'tuile', 'police', 'policeTitres', 'forme', 'ombre'].forEach(function (k) { if (m[k] === '' ) delete t[k]; else t[k] = m[k]; }); t.modele = m.id;
   themeSaveCopy({ t: t, version: o.version, publieLe: o.publieLe, pending: true, err: null }); themeApply(); render(); clearTimeout(TH_PUB.timer); TH_PUB.timer = setTimeout(thPublish, 800);
 }
-function thRefresh() { var p = document.getElementById('apPrev'); if (p) p.innerHTML = vApPreview(); var st = document.getElementById('apStatus'); if (st) st.innerHTML = thStatus(); var br = document.querySelector('.shell .brand'); if (br) { var im = br.querySelector('img'); if (im) im.src = CLIENT.logoClient || themeLogo('square'); var sp = br.querySelector('.name span'); if (sp) sp.textContent = themeGet().nom; } }
+function thRefresh() { var p = document.getElementById('apPrev'); if (p) p.innerHTML = vApPreview(); var st = document.getElementById('apStatus'); if (st) st.innerHTML = thStatus(); var br = document.querySelector('.shell .brand'); if (br) { var im = br.querySelector('img'); if (im) im.src = CLIENT.logoClient || themeLogo('square'); var sp = br.querySelector('.name span'); if (sp && !CLIENT.nomClient) sp.textContent = themeGet().nom; } }
 function thPublish() {
   if (TH_PUB.busy) { clearTimeout(TH_PUB.timer); TH_PUB.timer = setTimeout(thPublish, 800); return; }
   var o = themeCopy(); if (!o.pending) return;
@@ -3856,6 +4044,8 @@ function thStatus() {
   if (o.version) return '<span class="okt">Publié pour les caisses · version ' + o.version + (o.publieLe ? ' du ' + new Date(o.publieLe).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '</span>';
   return '<span class="faint">Apparence par défaut (rien de publié)</span>';
 }
+/* QR code de l'aperçu du ticket (qrcode-generator 1.4.4, licence MIT, repris de la Caisse) */
+function thQrImg(txt) { try { var q = qrcode(0, 'M'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q.addData(txt); q.make(); return '<img src="' + q.createDataURL(3, 2) + '" alt="QR" style="width:96px;height:96px;image-rendering:pixelated;margin:6px 0">'; } catch (e) { return '<span class="aptk-qr">QR</span>'; } }
 function vApPreview(part) {
   part = part || (SUB.parametres === 'ticket' ? 'ticket' : 'app');
   var t = themeGet(), tk = t.ticket;
@@ -3888,16 +4078,8 @@ function vApPreview(part) {
     row('TOTAL', '12,00 EUR', 'aptk-tot') + (tk.tauxTVA > 0 ? row('dont TVA ' + String(tk.tauxTVA).replace('.', ',') + ' %', (12 - 12 / (1 + tk.tauxTVA / 100)).toFixed(2).replace('.', ',')) : '') + (AF.nbArticles ? '<div style="text-align:left">3 articles</div>' : '') +
     '<div class="aptk-sep">' + sep + '</div>' + (AF.paiement ? row('Cash', '12,00') : '') + (AF.rendu ? row('Reçu', '20,00') + row('Rendu', '8,00') : '') + '<br>' +
     (themeSaisonActive(tk) || (tk.saison && SUB.parametres === 'ticket') ? '<div><b>' + esc(tk.saison) + '</b>' + (themeSaisonActive(tk) ? '' : ' <span class="faint">(hors période)</span>') + '</div>' : '') +
-    (tk.merci ? '<div><b>' + esc(tk.merci) + '</b></div>' : '') + (tk.message ? '<div style="margin-top:6px">' + esc(tk.message) + '</div>' : '') + (tk.qr ? '<div>' + thQrImg(tk.qr, W) + '</div>' : '') + (tk.qrTexte ? '<div>' + esc(tk.qrTexte) + '</div>' : '') +
+    (tk.merci ? '<div><b>' + esc(tk.merci) + '</b></div>' : '') + (tk.message ? '<div style="margin-top:6px">' + esc(tk.message) + '</div>' : '') + (tk.qr ? '<div>' + thQrImg(tk.qr) + '</div>' + (tk.qrTexte ? '<div>' + esc(tk.qrTexte) + '</div>' : '') : '') +
     (tk.mention ? '<div class="faint">' + esc(tk.mention) + '</div>' : '') + '</div>';
-}
-/* QR code de l'aperçu du ticket, dessiné comme sur le papier (qrcode-generator, repris de la Caisse ; l'imprimante dessine le sien) */
-function thQrImg(txt, W) {
-  try {
-    var qr = qrcode(0, 'M'); qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; qr.addData(txt); qr.make();
-    var dots = qr.getModuleCount() * (W === 32 ? 4 : 6);
-    return '<img class="aptk-qrimg" src="' + qr.createDataURL(4, 0) + '" alt="QR code" style="width:' + Math.min(100, dots / (W === 32 ? 384 : 576) * 100) + '%;image-rendering:pixelated;margin:6px auto">';
-  } catch (e) { return '<span class="aptk-qr">QR</span>'; }
 }
 /* Catégories et articles du catalogue publié (couleurs, emojis, photos) */
 function thCatList() {
@@ -3942,13 +4124,13 @@ function vApparence(part) {
       '<div class="aprow"><div>' + fld('TVA incluse (%)', 'ticket.tauxTVA', tk.tauxTVA || '', '0 = ne pas afficher', 'number', ' min="0" max="30" step="0.5"') + '</div><div>' + sel('Séparateurs', 'ticket.separateur', TT.separateur, [['-', '- - - tirets'], ['.', '. . . points'], ['=', '= = = doubles'], ['*', '* * * étoiles'], ['~', '~ ~ ~ vagues']]) + '</div></div>' +
       h('Messages') + fld('Message d’en-tête', 'ticket.messageEntete', tk.messageEntete, 'Ex. Bienvenue chez nous !') +
       fld('Message de fin', 'ticket.merci', tk.merci != null ? tk.merci : THEME_DEF.ticket.merci) +
-      fld('Message libre (sous le message de fin, avant le QR code)', 'ticket.message', tk.message, 'Ex. Suivez-nous sur les réseaux sociaux') +
+      fld('Message (bas du ticket)', 'ticket.message', tk.message, 'Ex. Suivez-nous sur Facebook') +
       fld('Message saisonnier', 'ticket.saison', tk.saison, 'Ex. Joyeuses fêtes !') +
       '<div class="aprow"><div>' + fld('Du (JJ/MM)', 'ticket.saisonDu', tk.saisonDu, '01/12') + '</div><div>' + fld('Au (JJ/MM)', 'ticket.saisonAu', tk.saisonAu, '31/12') + '</div></div>' +
       fld('Mention', 'ticket.mention', tk.mention != null ? tk.mention : THEME_DEF.ticket.mention) +
       h('QR code') + fld('Lien du QR code', 'ticket.qr', tk.qr, 'Ex. https://g.page/r/… (avis Google), site, Facebook') + fld('Texte sous le QR code', 'ticket.qrTexte', tk.qrTexte, 'Ex. Donnez-nous votre avis !') +
       h('Imprimante') + sel('Largeur du papier', 'ticket.papier', TT.papier, [['80', '80 mm (48 caractères)'], ['58', '58 mm (32 caractères)']]) +
-      '<p class="hint">Le QR code de l’aperçu est dessiné comme sur le ticket (l’imprimante dessine le sien). Le logo et la largeur sont repris par la caisse à sa prochaine relecture de l’apparence.</p>';
+      '<p class="hint">Le QR code est dessiné par l’imprimante (aperçu : un carré « QR »). Le logo et la largeur sont repris par la caisse à sa prochaine relecture de l’apparence.</p>';
   } else {
     var cats = thCatList(), ctr = [];
     if (t.fond && thContrast(t.fond, '#1C2219') < 4.5) ctr.push('le fond est trop foncé pour le texte');
@@ -4086,9 +4268,9 @@ function vSecuriteHead() {
 }
 function vConnexion() {
   var acc = caisseAcces();
-  return '<section><h3>Connexion</h3><p class="lead">Les données de ce commerce (catalogue, réglages, apparence, ventes, stock, caisse, commandes, factures) sont enregistrées dans son dépôt GitHub privé.</p>' +
+  return '<section><h3>Connexion</h3><p class="lead">Les données de ce client (catalogue, réglages, apparence, ventes, stock, caisse, commandes, factures) sont enregistrées dans son dépôt GitHub privé, un dossier par app. La même clé et la même phrase de passe servent à toutes ses apps.</p>' +
     '<p class="hint">Dépôt : <span class="mono">' + esc(acc ? acc.depot : '—') + '</span>' + (acc && acc.le ? ' · appareil déverrouillé le ' + new Date(acc.le).toLocaleDateString('fr-BE') : '') + '</p>' +
-    '<div class="cbtns"><button class="btn danger" data-p="caisseLock">Verrouiller cet appareil</button><a class="btn" href="' + RACINE + 'cle.html" target="_blank" rel="noopener">Préparer une nouvelle clé</a></div><p class="hint">Verrouiller retire l’accès de cet appareil ; la phrase de passe sera redemandée. Nouvelle clé : quand le jeton expire ou si la phrase de passe a fuité (envoyez-la à la personne qui gère votre compte).</p></section>';
+    '<div class="cbtns"><button class="btn danger" data-p="caisseLock">Verrouiller cet appareil</button><a class="btn" href="' + RACINE + 'cle.html" target="_blank" rel="noopener">Préparer une nouvelle clé</a></div><p class="hint">Verrouiller retire l’accès de cet appareil pour toutes les apps du client ; la phrase de passe sera redemandée. Nouvelle clé : quand le jeton expire ou si la phrase de passe a fuité (envoyez-la à la personne qui gère votre compte).</p></section>';
 }
 /* ---------- Paramètres › Profils : plusieurs réglages de fonctionnalités, choisis au lancement de chaque caisse ---------- */
 var PRF = { d: null, del: null };

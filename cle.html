@@ -13,7 +13,7 @@ button.sec{background:#fff;color:#2F5D8A;border:1px solid #2F5D8A}button:disable
 </style></head>
 <body><main>
 <h1>Préparer la clé d’accès</h1>
-<p>Pour un commerce qui enregistre ses données dans <strong>son propre dépôt GitHub privé</strong>. Tout se passe dans ce navigateur : le jeton n’est envoyé qu’à GitHub, pour vérifier l’accès, puis il est chiffré avec la phrase de passe.</p>
+<p>Pour un client (commerce, association…) qui enregistre les données de <strong>toutes ses apps</strong> dans <strong>son propre dépôt GitHub privé</strong> (un dossier par app, créé tout seul). Une seule clé et une seule phrase de passe pour toutes ses apps. Tout se passe dans ce navigateur : le jeton n’est envoyé qu’à GitHub, pour vérifier l’accès, puis il est chiffré avec la phrase de passe.</p>
 
 <section><h2>1. Le dépôt et le jeton</h2>
 <ol>
@@ -36,7 +36,7 @@ button.sec{background:#fff;color:#2F5D8A;border:1px solid #2F5D8A}button:disable
 <p>Envoyez ce texte à la personne qui gère les accès (écran superAdmin). Il ne contient ni le jeton ni le dépôt en clair.</p>
 <textarea id="cle" readonly></textarea><button class="sec" id="copy">Copier</button>
 </section>
-<p style="font-size:13px;margin-top:24px">Caisse v23</p>
+<p style="font-size:13px;margin-top:24px">Caisse v24</p>
 </main>
 <script>
 function norm(p) { return String(p || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); }
