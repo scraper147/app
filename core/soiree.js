@@ -1,4 +1,4 @@
-/* caisse · soiree · v24 — code commun à tous les amis */
+/* caisse · soiree · v25 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div id=\"camhold\" style=\"display:none\"><video id=\"cam\" playsinline muted autoplay></video></div>\n<input id=\"plistfile\" type=\"file\" multiple style=\"display:none\">\n<input id=\"importfile\" type=\"file\" accept=\".json,application/json\" multiple style=\"display:none\">\n");
 
 /* ================= Mode démo : serveur local à la place de GitHub =================
@@ -16,12 +16,29 @@ document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n<div i
   if (!app) {
     var q = /[?&]app=([^&#]+)/.exec(location.search), want = q ? decodeURIComponent(q[1]) : '', last = '';
     try { last = localStorage.getItem('caisse:' + C.id + ':admin-app') || ''; } catch (e) {}
-    app = apps.filter(function (a) { return a.id === want; })[0] || apps.filter(function (a) { return a.id === last; })[0] || apps[0] || { id: '_', nom: '', type: 'simple', vide: true };
+    app = apps.filter(function (a) { return a.id === want; })[0];
+    if (want && !app) window.CAISSE_APP_ABSENTE = want; // liste des apps périmée sur cet appareil : relue ci-dessous
+    app = app || apps.filter(function (a) { return a.id === last; })[0] || apps[0] || { id: '_', nom: '', type: 'simple', vide: true };
     try { if (!app.vide) localStorage.setItem('caisse:' + C.id + ':admin-app', app.id); } catch (e) {}
     window.ADMIN_APP = app;
   }
   window.CLIENT = { id: app.id, nom: app.nom, type: app.type === 'soiree' ? 'soiree' : 'simple', client: C.id, nomClient: C.nom || '', chemin: C.id + '/' + app.id, racine: '../',
     donnees: C.donnees === 'github' ? 'github' : 'local', cle: C.cle || null, logoClient: C.logo || '', apps: apps, vide: !!app.vide };
+})();
+/* client.js relu sur le réseau : sur une connexion lente, le service worker peut servir une copie ancienne (sans la dernière app créée,
+   sans la nouvelle clé…). Si la version en ligne est différente, on recharge une fois. */
+(function () {
+  var C = window.CAISSE_CLIENT; if (!C || navigator.onLine === false || !window.fetch) return;
+  function sig(c) { return JSON.stringify([c.nom, c.logo, c.donnees, c.cle, c.apps]); }
+  setTimeout(function () {
+    window.fetch('../client.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
+      if (!t) return; var j = null; try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { return; }
+      var nouv = sig(j), K = 'caisse-client-relu:' + C.id;
+      if (nouv === sig(C)) { try { sessionStorage.removeItem(K); } catch (e) {} return; }
+      try { if (sessionStorage.getItem(K) === nouv) return; sessionStorage.setItem(K, nouv); } catch (e) { return; }
+      if (window.APP_ID === 'admin' || j.donnees !== C.donnees || JSON.stringify(j.cle) !== JSON.stringify(C.cle)) location.reload();
+    }).catch(function () {});
+  }, window.CAISSE_APP_ABSENTE ? 0 : 1500);
 })();
 var CLIENT = window.CLIENT || { id: 'demo', donnees: 'local' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
@@ -690,7 +707,7 @@ var LOGO_S = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcv
 /* Catalogue intégré : utilisé tant que catalogue.json n'a pas pu être chargé (premier lancement sans réseau, aperçu). */
 var DEFAULT_CAT = JSON.parse(JSON.stringify(DEMO_SOIREE_CAT)); // catalogue intégré de démonstration
 
-var APP_VERSION = 'v24'; // = numéro du cache dans sw.js
+var APP_VERSION = 'v25'; // = numéro du cache dans sw.js
 var CAT_KEY = STORE_KEY + '-catalogue';
 var DEV_KEY = STORE_KEY + '-appareil';
 var FORMAT_CAT = 'chlorophylle-caisse/catalogue';
