@@ -85,8 +85,6 @@ function load() {
       legacy.push({ client: cid2, id: j.id || parts[parts.length - 2], nom: j.nom || j.id || folder, type: j.type === 'simple' ? 'simple' : 'soiree', creeLe: j.creeLe || '', oldPath: folder });
     });
     legacy.forEach(function (a) { var k = a.client + '/' + a.id; if (!a.client) k = '?/' + a.oldPath; if (!apps[k]) apps[k] = a; });
-    /* apps des clients intégrés (démo) */
-    var b = builtin(); Object.keys(b).forEach(function (cid) { (b[cid].apps || []).forEach(function (a) { var k = cid + '/' + a.id; if (!apps[k]) apps[k] = { client: cid, id: a.id, nom: a.nom, type: a.type, builtin: true }; else apps[k].builtin = true; }); });
     S.apps = Object.keys(apps).map(function (k) { return apps[k]; });
     S.busy = ''; render(); pagesRepair();
   }).catch(function (e) { S.busy = ''; S.err = e.status === 401 ? 'GitHub refuse le jeton (expiré ou révoqué).' : e.status === 404 ? 'Dépôt du site introuvable avec ce jeton.' : e.message; render(); });
@@ -102,9 +100,8 @@ function clientsSave(clients, msg) {
 }
 /* ---------- v24 : un dossier par client (<page>/), ses apps dedans (<page>/<app>/ = l'app de vente), une Admin unique (<page>/admin/).
    <page>/client.js (window.CAISSE_CLIENT) : nom, logo, données, clé du client, liste des apps ; <page>/<app>/app.js (window.CAISSE_APP).
-   Clients intégrés (démo) : core/templates.js (CAISSE_BUILTIN), non modifiables. ---------- */
-function builtin() { return window.CAISSE_BUILTIN || {}; }
-function allClients(cs) { var o = {}, b = builtin(); Object.keys(b).forEach(function (k) { o[k] = Object.assign({ builtin: true }, b[k]); }); var c = cs || S.clients || {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; }); return o; }
+   Chaque client a son propre dépôt GitHub privé et sa clé chiffrée (pas de client intégré). ---------- */
+function allClients(cs) { var o = {}; var c = cs || S.clients || {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; }); return o; }
 function pageOf(cid, cs) { var c = allClients(cs)[cid]; return c ? (c.page || slugify(c.nom) || cid) : ''; }
 function cidOfPage(page, cs) { var a = allClients(cs); return Object.keys(a).filter(function (k) { return pageOf(k, cs) === page; })[0] || ''; }
 function appsOf(cid, apps) { return (apps || S.apps || []).filter(function (a) { return a.client === cid; }).sort(function (x, y) { return (x.nom || x.id).localeCompare(y.nom || y.id, 'fr'); }); }
@@ -119,8 +116,8 @@ function appFiles(a, cs) {
 function clientFiles(cid, cs, apps) {
   var T = window.CAISSE_TEMPLATES || {}, c = allClients(cs)[cid], page = pageOf(cid, cs), out = {}, mine = appsOf(cid, apps);
   ['index.html', 'sw.js', 'manifest.webmanifest'].forEach(function (rel) { out[page + '/admin/' + rel] = fill(T['admin/' + rel], { x: 'admin', page: page, nom: c.nom }); });
-  var pub = { id: page, nom: c.nom, logo: c.logo || '', donnees: c.donnees === 'github' ? 'github' : 'local', apps: mine.map(function (a) { return { id: a.id, nom: a.nom, type: a.type }; }) };
-  if (pub.donnees === 'github' && c.cle) pub.cle = c.cle;
+  var pub = { id: page, nom: c.nom, logo: c.logo || '', donnees: 'github', apps: mine.map(function (a) { return { id: a.id, nom: a.nom, type: a.type }; }) };
+  if (c.cle) pub.cle = c.cle;
   out[page + '/client.js'] = '/* Client « ' + page + ' » : nom, logo, accès aux données (clé chiffrée) et liste de ses apps. Écrit par le SuperAdmin. */\nwindow.CAISSE_CLIENT = ' + JSON.stringify(pub, null, 1) + ';\n';
   out[page + '/index.html'] = clientPageHtml(cid, cs, apps);
   return out;
@@ -161,7 +158,6 @@ function saveApp(isNew) {
   if (!/^[a-z0-9][a-z0-9-]{1,29}$/.test(id) || RESERVED.indexOf(id) >= 0 || id === 'admin') { S.err = 'Identifiant : 2 à 30 caractères, lettres minuscules, chiffres et tirets (pas « admin », ni « ' + RESERVED.join(', ') + ' »).'; render(); return; }
   if (!nom) { S.err = 'Indiquez le nom de l’app.'; render(); return; }
   if (!cid || !allClients()[cid]) { S.err = 'Choisissez le client de l’app (toute app appartient à un client).'; render(); return; }
-  if (allClients()[cid].builtin) { S.err = 'Les apps de démonstration sont gérées par le site.'; render(); return; }
   var old = isNew ? null : S.apps.filter(function (a) { return appKey(a) === S.edit || (a.oldPath && '?/' + a.oldPath === S.edit); })[0];
   if (S.apps.some(function (a) { return a !== old && a.client === cid && a.id === id; })) { S.err = 'Ce client a déjà une app « ' + id + ' ».'; render(); return; }
   var a = { client: cid, id: id, nom: nom, type: f.type === 'simple' ? 'simple' : 'soiree', creeLe: (old && old.creeLe) || new Date().toISOString().slice(0, 10) };
@@ -194,9 +190,9 @@ function saveClient() {
   if (Object.keys(allClients(cs)).some(function (k) { return k !== id && pageOf(k, cs) === page; })) { S.err = 'L’adresse « ' + page + ' » est déjà prise par un autre client.'; render(); return; }
   if (RESERVED.indexOf(page) >= 0 || S.apps.some(function (a) { return !a.client && a.oldPath === page; })) { S.err = 'L’adresse « ' + page + ' » est déjà utilisée (nom réservé ou ancienne app).'; render(); return; }
   try { cle = checkCle(f.cle || ''); } catch (e) { S.err = 'Clé illisible : ' + e.message; render(); return; }
-  if (f.donnees === 'github' && !cle) { S.err = 'Le mode GitHub demande la clé chiffrée du client (page « Préparer la clé d’accès »).'; render(); return; }
+  if (!cle) { S.err = 'Chaque client a son dépôt GitHub privé : collez sa clé chiffrée (page « Préparer la clé d’accès »).'; render(); return; }
   var oldPage = f.id ? pageOf(f.id, cs) : '';
-  cs[id] = { nom: nom, page: page, logo: f.logo || '', donnees: f.donnees === 'github' ? 'github' : 'local', contact: (f.contact || '').trim(), email: (f.email || '').trim(), tel: (f.tel || '').trim(), note: (f.note || '').trim(), creeLe: (cs[id] && cs[id].creeLe) || new Date().toISOString().slice(0, 10) };
+  cs[id] = { nom: nom, page: page, logo: f.logo || '', donnees: 'github', contact: (f.contact || '').trim(), email: (f.email || '').trim(), tel: (f.tel || '').trim(), note: (f.note || '').trim(), creeLe: (cs[id] && cs[id].creeLe) || new Date().toISOString().slice(0, 10) };
   if (cle) cs[id].cle = cle;
   S.busy = 'Enregistrement du client…'; S.err = null; render();
   var mine = appsOf(id), moving = oldPage && oldPage !== page;
@@ -287,7 +283,7 @@ function vAppForm(isNew) {
     '<label>Client</label>' + (S.clients ? '<div class="row" style="flex-wrap:nowrap"><select data-f="client">' + clientOptions(f.client) + '</select><button class="sec" data-a="cnewFromApp" style="white-space:nowrap">+ Nouveau client</button></div>' : '<p class="err">' + esc(S.clientsErr || 'Clients indisponibles') + '</p>') +
     '<div class="two"><div><label>Identifiant (fin de l’adresse)</label><input data-f="id" value="' + esc(f.id) + '"' + (isNew || (old && old.oldPath) ? '' : ' disabled') + ' placeholder="ex. guinguette"><p class="faint">Adresse : scraper147.github.io/app/<strong>' + esc(page + '/' + (f.id || '…')) + '</strong>/</p>' + (moves ? '<p class="err">L’adresse de l’app va changer : envoyez les ventes en attente des tablettes, puis réinstallez-les depuis la nouvelle adresse.</p>' : '') + '</div>' +
     '<div><label>Nom de l’app</label><input data-f="nom" value="' + esc(f.nom) + '" placeholder="ex. Guinguette d’été"></div></div>' +
-    '<p class="faint">Les données (démonstration ou dépôt GitHub privé) et la clé d’accès se règlent dans la fiche du client : elles servent à toutes ses apps.</p>' +
+    '<p class="faint">Le dépôt GitHub privé et la clé d’accès se règlent dans la fiche du client : ils servent à toutes ses apps (un dossier par app dans le dépôt).</p>' +
     '<div class="row" style="margin-top:12px"><button data-a="' + (isNew ? 'create' : 'update') + '"' + (S.busy ? ' disabled' : '') + '>' + (isNew ? 'Créer l’app' : 'Enregistrer') + '</button><button class="sec" data-a="cancel">Annuler</button></div></section>';
 }
 function vClientForm() {
@@ -296,10 +292,9 @@ function vClientForm() {
     '<div class="two"><div><label>E-mail</label><input data-cf="email" value="' + esc(f.email) + '"></div><div><label>Téléphone</label><input data-cf="tel" value="' + esc(f.tel) + '"></div></div>' +
     '<label>Lien de sa page (court, au choix : ex. ag)</label><div class="row" style="flex-wrap:nowrap;gap:6px"><span class="mono" style="white-space:nowrap">scraper147.github.io/app/</span><input data-cf="page" value="' + esc(f.page) + '" placeholder="' + esc(slugify(f.nom) || 'ex. ag') + '"><span class="mono">/</span></div><p class="faint">Page publique avec la liste de ses apps : scraper147.github.io/app/<strong>' + esc(slugify(f.page || f.nom) || '…') + '</strong>/ ; son Admin : …/<strong>' + esc(slugify(f.page || f.nom) || '…') + '</strong>/admin/ ; ses apps : …/<strong>' + esc(slugify(f.page || f.nom) || '…') + '</strong>/nom-de-l-app/. Seulement le nom, le logo et les apps, jamais les coordonnées. Changer cette adresse déplace ses apps (tablettes à réinstaller).</p>' +
     '<label>Logo</label><div class="row">' + (f.logo ? '<img src="' + f.logo + '" alt="" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff">' : '') + '<input type="file" accept="image/*" id="clogo" style="width:auto">' + (f.logo ? '<button class="danger" data-a="clogoDel">Retirer</button>' : '') + '</div><p class="faint">Affiché sur sa page, dans l’en-tête de son Admin et comme icône de l’onglet de l’Admin (et des caisses si choisi dans l’Apparence). Redimensionné sur cet appareil (192 × 192 au plus).</p>' +
-    '<label>Données de ses apps</label><select data-cf="donnees"><option value="local"' + (f.donnees !== 'github' ? ' selected' : '') + '>Démonstration (navigateur, un seul appareil)</option><option value="github"' + (f.donnees === 'github' ? ' selected' : '') + '>Dépôt GitHub privé (plusieurs appareils)</option></select>' +
     '<label>Clé chiffrée du client</label><textarea data-cf="cle" placeholder=\'{"v":1,"kdf":"PBKDF2-SHA256",…}\'>' + esc(f.cle || '') + '</textarea>' +
     '<p class="faint">Une seule clé par client, pour toutes ses apps : un dépôt GitHub privé (un dossier par app dedans) et un jeton limité à ce dépôt, chiffrés avec sa phrase de passe sur la page <a href="../cle.html" target="_blank">Préparer la clé d’accès</a>. Chaque appareil est déverrouillé une seule fois pour toutes ses apps. Vous ne voyez jamais son jeton.</p>' +
-    '<label>Note</label><textarea class="note" data-cf="note">' + esc(f.note) + '</textarea><p class="faint">Enregistré chiffré dans le dépôt du site (lisible seulement avec votre phrase de passe SuperAdmin) ; seuls le nom, le logo, le mode de données et la clé (chiffrée) sont recopiés dans le dossier public du client.</p>' +
+    '<label>Note</label><textarea class="note" data-cf="note">' + esc(f.note) + '</textarea><p class="faint">Enregistré chiffré dans le dépôt du site (lisible seulement avec votre phrase de passe SuperAdmin) ; seuls le nom, le logo, et la clé (chiffrée) sont recopiés dans le dossier public du client.</p>' +
     '<div class="row" style="margin-top:12px"><button data-a="csave"' + (S.busy ? ' disabled' : '') + '>Enregistrer</button><button class="sec" data-a="ccancel">Annuler</button></div></section>';
 }
 function vApps() {
@@ -310,34 +305,34 @@ function vApps() {
     (todo ? '<p class="msg err">' + todo + ' app(s) encore à l’ancienne adresse : « Remettre les dossiers à jour » les range dans le dossier de leur client' + (S.apps.some(function (a) { return a.oldPath && !a.client; }) ? ' ; les apps « sans client » doivent d’abord être rattachées à un client (Modifier)' : '') + '.</p>' : '') +
     '<input class="filter" data-flt placeholder="Rechercher (app, client)" value="' + esc(S.filtre) + '" style="margin-top:12px">' +
     '<div class="grid" style="margin-top:14px">' + list.map(function (a) {
-      var c = allClients()[a.client], gh = c && c.donnees === 'github', so = a.type !== 'simple', k = a.client ? appKey(a) : '?/' + a.oldPath, page = a.client ? pageOf(a.client) : '', url = page ? base + page + '/' + a.id + '/' : '';
-      return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(a.nom || a.id) + '</h3><span><span class="tag' + (so ? ' so' : '') + '">' + (so ? 'Soirée' : 'Simple') + '</span> <span class="tag' + (gh ? ' gh' : '') + '">' + (gh ? 'GitHub' : 'Démo locale') + '</span>' + (a.builtin ? ' <span class="tag">Démo du site</span>' : '') + '</span></div>' +
+      var c = allClients()[a.client], so = a.type !== 'simple', k = a.client ? appKey(a) : '?/' + a.oldPath, page = a.client ? pageOf(a.client) : '', url = page ? base + page + '/' + a.id + '/' : '';
+      return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(a.nom || a.id) + '</h3><span><span class="tag' + (so ? ' so' : '') + '">' + (so ? 'Soirée' : 'Simple') + '</span>' + (c && !c.cle ? ' <span class="tag warn">clé manquante</span>' : '') + '</span></div>' +
         '<div class="mono">' + esc(page ? page + '/' + a.id : a.oldPath) + '/' + (a.oldPath ? ' <span class="tag warn">ancienne adresse : ' + esc(a.oldPath) + '/</span>' : '') + '</div>' +
         '<div>' + (a.client ? 'Client : <strong>' + esc(clientName(a.client)) + '</strong>' : '<span class="tag warn">Sans client : à rattacher</span>') + '</div>' +
         (a.creeLe ? '<div class="faint">Créée le ' + esc(a.creeLe) + '</div>' : '') +
         (page ? '<div class="row"><a class="b sec" href="' + url + '" target="_blank">' + (so ? 'Caisse Soirée' : 'Caisse') + '</a><a class="b sec" href="' + base + page + '/admin/?app=' + encodeURIComponent(a.id) + '" target="_blank">Admin</a></div>' : '') +
-        (a.builtin ? '' : S.del === k ? '<div><p class="err">Supprimer l’app « ' + esc(a.id) + ' » ? Ses tablettes ne s’ouvriront plus. Ses données ne sont pas touchées.</p><div class="row"><button class="danger" data-a="delGo" data-v="' + esc(k) + '">Oui, supprimer</button><button class="sec" data-a="delNo">Annuler</button></div></div>'
+        (S.del === k ? '<div><p class="err">Supprimer l’app « ' + esc(a.id) + ' » ? Ses tablettes ne s’ouvriront plus. Ses données ne sont pas touchées.</p><div class="row"><button class="danger" data-a="delGo" data-v="' + esc(k) + '">Oui, supprimer</button><button class="sec" data-a="delNo">Annuler</button></div></div>'
           : '<div class="row"><button class="sec" data-a="edit" data-v="' + esc(k) + '">Modifier</button><button class="danger" data-a="del" data-v="' + esc(k) + '">Supprimer</button></div>') + '</div>';
     }).join('') + '</div></section>';
 }
 function vClients() {
   if (!S.apps) return '';
   if (!S.clients) return '<section><h2>Clients</h2><p class="err">' + esc(S.clientsErr || 'Clients indisponibles') + '</p><div class="row"><button data-a="chist">Chercher une version lisible dans l’historique</button><button class="danger" data-a="creset">Repartir d’une liste vide</button></div>' + vHist() + '</section>';
-  var cs = allClients(), ids = Object.keys(cs).sort(function (a, b) { return (cs[a].builtin ? 1 : 0) - (cs[b].builtin ? 1 : 0) || cs[a].nom.localeCompare(cs[b].nom, 'fr'); }), base = location.href.replace(/superadmin\/.*$/, '');
+  var cs = allClients(), ids = Object.keys(cs).sort(function (a, b) { return cs[a].nom.localeCompare(cs[b].nom, 'fr'); }), base = location.href.replace(/superadmin\/.*$/, '');
   return '<section><div class="row" style="justify-content:space-between"><h2 style="margin:0">Clients (' + Object.keys(S.clients).length + ')</h2><div class="row"><button data-a="cnew">+ Nouveau client</button><button class="sec" data-a="chist" title="Anciennes versions de la liste (historique du dépôt)">Historique</button></div></div>' + vHist() +
     '<div class="grid" style="margin-top:14px">' + ids.map(function (id) {
-      var c = cs[id], apps = appsOf(id), gh = c.donnees === 'github';
-      return '<div class="card"><div class="row" style="flex-wrap:nowrap">' + (c.logo ? '<img src="' + c.logo + '" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px">' : '') + '<h3>' + esc(c.nom) + '</h3>' + (c.builtin ? ' <span class="tag">Démo du site</span>' : '') + '</div><div class="mono">…/app/' + esc(pageOf(id)) + '/</div>' +
-        '<div><span class="tag' + (gh ? ' gh' : '') + '">' + (gh ? 'GitHub' : 'Démo locale') + '</span>' + (gh ? (c.cle ? ' <span class="faint">clé du ' + esc(c.cle.le || '?') + '</span>' : ' <span class="tag warn">clé manquante</span>') : '') + '</div>' +
+      var c = cs[id], apps = appsOf(id);
+      return '<div class="card"><div class="row" style="flex-wrap:nowrap">' + (c.logo ? '<img src="' + c.logo + '" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px">' : '') + '<h3>' + esc(c.nom) + '</h3></div><div class="mono">…/app/' + esc(pageOf(id)) + '/</div>' +
+        '<div><span class="tag gh">GitHub</span>' + (c.cle ? ' <span class="faint">clé du ' + esc(c.cle.le || '?') + '</span>' : ' <span class="tag warn">clé manquante</span>') + '</div>' +
         (c.contact ? '<div>' + esc(c.contact) + '</div>' : '') + '<div class="faint">' + [c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '', c.tel ? esc(c.tel) : ''].filter(Boolean).join(' · ') + '</div>' + (c.note ? '<div class="faint">' + esc(c.note) + '</div>' : '') +
         '<div>' + (apps.length ? apps.length + ' app' + (apps.length > 1 ? 's' : '') + ' : ' + apps.map(function (a) { return '<span class="tag' + (a.type !== 'simple' ? ' so' : '') + '">' + esc(a.nom || a.id) + '</span>'; }).join(' ') : '<span class="faint">Aucune app</span>') + '</div>' +
         '<div class="row"><a class="b" href="' + base + esc(pageOf(id)) + '/" target="_blank">Page du client</a><a class="b sec" href="' + base + esc(pageOf(id)) + '/admin/" target="_blank">Admin</a><button class="sec" data-a="ccopy" data-v="' + esc(id) + '">Copier le lien</button></div>' +
-        (c.builtin ? '' : S.cdel === id ? '<div><p class="err">Supprimer ce client ?</p><div class="row"><button class="danger" data-a="cdelGo" data-v="' + esc(id) + '">Oui, supprimer</button><button class="sec" data-a="cdelNo">Annuler</button></div></div>'
+        (S.cdel === id ? '<div><p class="err">Supprimer ce client ?</p><div class="row"><button class="danger" data-a="cdelGo" data-v="' + esc(id) + '">Oui, supprimer</button><button class="sec" data-a="cdelNo">Annuler</button></div></div>'
           : '<div class="row"><button class="sec" data-a="cedit" data-v="' + esc(id) + '">Modifier</button><button class="sec" data-a="cnewApp" data-v="' + esc(id) + '">+ App pour ce client</button><button class="danger" data-a="cdel" data-v="' + esc(id) + '">Supprimer</button></div>') + '</div>';
     }).join('') + '</div></section>';
 }
 function render() {
-  $('ver').textContent = S.version ? 'v' + S.version.version : 'v26';
+  $('ver').textContent = S.version ? 'v' + S.version.version : 'v28';
   $('hb').innerHTML = S.acc ? '<span class="mono" style="margin-right:10px">' + esc(S.acc.depot) + '</span><button data-a="lock">Verrouiller</button>' : '';
   $('tabs').innerHTML = S.acc ? ['apps', 'clients'].map(function (t) { return '<button class="' + (S.tab === t ? 'on' : '') + '" data-a="tab" data-v="' + t + '">' + (t === 'apps' ? 'Apps' : 'Clients') + '</button>'; }).join('') : '';
   if (!S.acc) { $('m').innerHTML = vLock(); return; }
@@ -387,8 +382,8 @@ document.addEventListener('click', function (e) {
   else if (a === 'del') { S.del = v; render(); }
   else if (a === 'delNo') { S.del = null; render(); }
   else if (a === 'delGo') delApp(v);
-  else if (a === 'cnew' || a === 'cnewFromApp') { S.cform = { id: '', nom: '', page: '', logo: '', donnees: 'local', cle: '', contact: '', email: '', tel: '', note: '', fromApp: a === 'cnewFromApp' }; S.err = null; render(); window.scrollTo(0, 0); }
-  else if (a === 'cedit') { var c = S.clients[v]; S.cform = { id: v, nom: c.nom, page: c.page || pageOf(v), logo: c.logo || '', donnees: c.donnees === 'github' ? 'github' : 'local', cle: c.cle ? JSON.stringify(c.cle) : '', contact: c.contact || '', email: c.email || '', tel: c.tel || '', note: c.note || '' }; S.err = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'cnew' || a === 'cnewFromApp') { S.cform = { id: '', nom: '', page: '', logo: '', donnees: 'github', cle: '', contact: '', email: '', tel: '', note: '', fromApp: a === 'cnewFromApp' }; S.err = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'cedit') { var c = S.clients[v]; S.cform = { id: v, nom: c.nom, page: c.page || pageOf(v), logo: c.logo || '', donnees: 'github', cle: c.cle ? JSON.stringify(c.cle) : '', contact: c.contact || '', email: c.email || '', tel: c.tel || '', note: c.note || '' }; S.err = null; render(); window.scrollTo(0, 0); }
   else if (a === 'clogoDel') { S.cform.logo = ''; render(); }
   else if (a === 'ccancel') { S.cform = null; S.err = null; render(); }
   else if (a === 'csave') { var fromApp = S.cform.fromApp, before = Object.keys(S.clients || {}); saveClient(); if (fromApp) { var iv = setInterval(function () { if (!S.cform) { clearInterval(iv); var nid = Object.keys(S.clients || {}).filter(function (k) { return before.indexOf(k) < 0; })[0]; if (S.form && nid) S.form.client = nid; render(); } }, 200); } }

@@ -1,5 +1,5 @@
 
-/* Couleurs (logo Soirée démo : noir, or, feuillage). --acc = couleur de la caisse ouverte. */
+/* Couleurs (logo Soirée : noir, or, feuillage). --acc = couleur de la caisse ouverte. */
 :root{--bg:#0B0F14;--surface:#131A22;--surface2:#1A2330;--soft:#1E2833;--line:#26313E;--line2:#3A4757;--text:#EEF2F7;--muted:#A6B0BD;--faint:#7F8A97;
 --gold:#6FA8DC;--gold-l:#9CC4EA;--leaf:#6FC3A0;--mint:#E0B262;--red:#EE8571;--amber:#E7AE5C;--on-acc:#0B0F14;--warn-bg:#3A2619;--warn-text:#F2BC8C;
 --acc:var(--gold);color-scheme:dark}
