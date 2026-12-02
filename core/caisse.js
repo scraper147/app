@@ -1,4 +1,4 @@
-/* caisse · caisse · v28 — code commun à tous les amis */
+/* caisse · caisse · v29 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -229,7 +229,9 @@ var FEATURES_SOIREE = [
   { id: 'historique', nom: 'Historique et envoi', items: [
     { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
     { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
-    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] }
+    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] },
+  { id: 'imprimante', nom: 'Imprimante', items: [
+    { id: 'imprimante', nom: 'Impression du ticket', desc: 'Ticket après chaque vente (imprimante Epson Wi-Fi, réglée sur chaque appareil : menu ⋮ › Imprimante), réimpression depuis l’Historique. Le ticket se règle dans Paramètres › Apparence du ticket.', off: true } ] }
 ];
 if (SOIREE) FEATURES = FEATURES_SOIREE;
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
@@ -503,7 +505,7 @@ try { themeApply(); } catch (e) {}
 var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee761ac944bb'; // 1234
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
-var APP_VERSION = 'v28'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v29'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';

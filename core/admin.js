@@ -1,4 +1,4 @@
-/* caisse · admin · v28 — code commun à tous les amis */
+/* caisse · admin · v29 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -229,7 +229,9 @@ var FEATURES_SOIREE = [
   { id: 'historique', nom: 'Historique et envoi', items: [
     { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
     { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
-    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] }
+    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] },
+  { id: 'imprimante', nom: 'Imprimante', items: [
+    { id: 'imprimante', nom: 'Impression du ticket', desc: 'Ticket après chaque vente (imprimante Epson Wi-Fi, réglée sur chaque appareil : menu ⋮ › Imprimante), réimpression depuis l’Historique. Le ticket se règle dans Paramètres › Apparence du ticket.', off: true } ] }
 ];
 if (SOIREE) FEATURES = FEATURES_SOIREE;
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
@@ -670,7 +672,8 @@ function warnings() {
   FILES.forEach(function (f) { if (f.status === 'rep') w.push({ t: '<strong>' + esc(f.name) + '</strong> est ignoré : ' + esc(f.note) }); });
   if (F.caisse === 'soiree') {
     var R = soirStats(soirFiltered());
-    if (R.bo.cases > R.tk.cases) w.push({ t: 'Plus de cases barrées (<strong>' + R.bo.cases + '</strong>) que de cases vendues (<strong>' + R.tk.cases + '</strong>) : il manque peut-être le fichier d\u2019un appareil Tickets.' });
+    if (R.jt.nr > R.jt.nv) w.push({ t: 'Plus de jetons reçus au bar (<strong>' + R.jt.nr + '</strong>) que de jetons vendus (<strong>' + R.jt.nv + '</strong>) : il manque peut-être le fichier d\u2019un appareil Jetons.' });
+    if (!R.boJ && R.bo.cases > R.tk.cases) w.push({ t: 'Plus de cases barrées (<strong>' + R.bo.cases + '</strong>) que de cases vendues (<strong>' + R.tk.cases + '</strong>) : il manque peut-être le fichier d\u2019un appareil Tickets.' });
     return w;
   }
   var all = allSales(), bs = bars(), byS = {};
@@ -692,7 +695,7 @@ function renderBilan() {
 function renderBilanInner() {
   var app = document.getElementById('mod');
   if (!activeFiles().length) { app.innerHTML = vBand(null) + (FILES.length || BGH.open ? '<main>' + vGhPanel() + vAlerts() + '</main>' : '') + vToast(); bindDrop(); return; }
-  if (F.caisse === 'soiree') { var R = soirStats(soirFiltered()); app.innerHTML = vSoirBand(R) + vFilters() + '<main>' + vGhPanel() + vAlerts() + vSoirRecette(R) + vSoirEntrees(R) + vSoirCases(R) + vSoirBoissons(R) + vSoirHours(R) + vSoirApp(R) + vSoirAnn(R) + vFiles() + '</main>' + vToast(); bindDrop(); return; }
+  if (F.caisse === 'soiree') { var R = soirStats(soirFiltered()); app.innerHTML = vSoirBand(R) + vFilters() + '<main>' + vGhPanel() + vAlerts() + vSoirRecette(R) + vSoirEntrees(R) + (R.jt.nv || R.jt.nr ? vSoirJetons(R) : '') + (!R.boJ && (R.tk.cases || R.bo.cases || !R.jt.nv) ? vSoirCases(R) : '') + vSoirBoissons(R) + vSoirHours(R) + vSoirApp(R) + vSoirAnn(R) + vFiles() + '</main>' + vToast(); bindDrop(); return; }
   if (F.caisse === 'sapin') { var yrs = {}; activeFiles().forEach(function (f) { if (f.data.date) yrs[f.data.date.slice(0, 4)] = 1; }); Object.keys(yrs).forEach(fsEnsure); }
   var list = filtered(), S = stats(list);
   var CR = caisseRows();
@@ -975,7 +978,7 @@ function soirRecs() {
       if (!r || !r.id || typeof r.horodatage !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}/.test(r.horodatage)) return;
       if (map[r.id]) return; map[r.id] = 1;
       var a = r.appareil || ap;
-      out.push({ r: r, night: r.soiree || d.soiree || soirNightOf(r.horodatage), apId: a.id || '?', apNom: NAMES[a.id] || a.nom || (a.id ? 'Appareil ' + a.id : T().inconnu), pc: +r.prixCase || +d.prixCase || 0, cpc: +d.casesParCarte || 18 });
+      out.push({ r: r, night: r.soiree || d.soiree || soirNightOf(r.horodatage), apId: a.id || '?', apNom: NAMES[a.id] || a.nom || (a.id ? 'Appareil ' + a.id : T().inconnu), pc: +r.prixCase || +d.prixCase || 0, cpc: +d.casesParCarte || 18, jets: Array.isArray(d.jetons) ? d.jetons : [] });
     });
   });
   return out;
@@ -985,8 +988,8 @@ function soirStats(list) {
   var R = { recette: 0, cash: 0, bc: 0, mixte: 0, n: 0, ann: [], pc: 0, cpc: 18,
     ent: { recette: 0, cash: 0, bc: 0, ventes: 0, personnes: 0, preventes: 0, forcees: 0, produits: {} },
     tk: { recette: 0, cash: 0, bc: 0, ventes: 0, cases: 0, cartes: 0, seules: 0, budget: 0 },
-    bo: { commandes: 0, cases: 0, valeur: 0, produits: {}, cats: {} }, hours: {}, perAp: {} };
-  list.forEach(function (x) { if (!R.pc && x.pc) R.pc = x.pc; if (x.cpc) R.cpc = x.cpc; });
+    bo: { commandes: 0, cases: 0, valeur: 0, produits: {}, cats: {} }, jt: { vendus: {}, recus: {}, info: {}, nv: 0, nr: 0, recette: 0 }, hours: {}, perAp: {} };
+  list.forEach(function (x) { if (!R.pc && x.pc) R.pc = x.pc; if (x.cpc) R.cpc = x.cpc; (x.jets || []).forEach(function (j) { if (j && j.id) R.jt.info[j.id] = j; }); });
   list.forEach(function (x) {
     var r = x.r;
     if (r.annulation) { R.ann.push(x); return; }
@@ -995,7 +998,7 @@ function soirStats(list) {
     a.n++;
     var h = slot(r.horodatage), hb = R.hours[h] || (R.hours[h] = { ent: 0, vip: 0, cmd: 0, rec: 0 });
     var p = r.paiement;
-    if (p && (r.type === 'entree' || r.type === 'ticket')) {
+    if (p && (r.type === 'entree' || r.type === 'ticket' || r.type === 'jetons')) {
       var t = +r.total || 0, c = +p.cash || 0, b = +p.bancontact || 0;
       R.recette += t; R.cash += c; R.bc += b; if (p.mode === 'mixte') R.mixte++;
       a.recette += t; a.cash += c; a.bc += b; hb.rec += t;
@@ -1010,20 +1013,28 @@ function soirStats(list) {
         if (l.produitId === 'entree') { R.ent.personnes += +l.quantite || 0; a.entrees += +l.quantite || 0; hb.ent += +l.quantite || 0; }
         else if (l.produitId === 'vip') { R.ent.vip = (R.ent.vip || 0) + (+l.quantite || 0); a.vip += +l.quantite || 0; hb.vip += +l.quantite || 0; }
       });
+    } else if (r.type === 'jetons') {
+      Object.keys(r.jetons || {}).forEach(function (k) { var n = +r.jetons[k] || 0; R.jt.vendus[k] = (R.jt.vendus[k] || 0) + n; R.jt.nv += n; });
+      R.jt.recette += +r.total || 0; (r.lignes || []).forEach(function (l) { if (l.jetonId && !R.jt.info[l.jetonId]) R.jt.info[l.jetonId] = { libelle: l.libelle, prix: +l.prixUnitaire || 0 }; });
     } else if (r.type === 'ticket') {
       R.tk.ventes++; R.tk.cases += +r.cases || 0; R.tk.cartes += +r.cartes || 0; R.tk.seules += +r.casesSeules || 0; if (r.budget) R.tk.budget++;
       a.cases += +r.cases || 0;
     } else if (r.type === 'commande') {
       var tc = +r.totalCases || 0;
+      Object.keys(r.totalJetons || {}).forEach(function (k) { var n = +r.totalJetons[k] || 0; R.jt.recus[k] = (R.jt.recus[k] || 0) + n; R.jt.nr += n; });
       R.bo.commandes++; R.bo.cases += tc; R.bo.valeur += r.valeur != null ? +r.valeur : tc * x.pc; a.commandes++; a.barrees += tc; hb.cmd++;
       (r.lignes || []).forEach(function (l) {
         var k = l.produitId || l.libelle, cat = l.categorie || 'Sans catégorie';
         var pr = R.bo.produits[k] || (R.bo.produits[k] = { libelle: l.libelle || k, cat: cat, format: l.format, q: 0, cases: 0 });
-        pr.q += +l.quantite || 0; pr.cases += +l.totalCases || 0;
+        pr.q += +l.quantite || 0; pr.cases += +l.totalCases || 0; pr.jm = pr.jm || {}; Object.keys(l.totalJetons || {}).forEach(function (k) { pr.jm[k] = (pr.jm[k] || 0) + (+l.totalJetons[k] || 0); });
       });
     }
   });
-  Object.keys(R.bo.produits).forEach(function (k) { var pr = R.bo.produits[k], c = R.bo.cats[pr.cat] || (R.bo.cats[pr.cat] = { q: 0, cases: 0, items: [] }); c.q += pr.q; c.cases += pr.cases; c.items.push(pr); });
+  Object.keys(R.jt.vendus).concat(Object.keys(R.jt.recus)).forEach(function (k) { if (!R.jt.info[k]) R.jt.info[k] = { libelle: k, prix: 0 }; });
+  R.jt.recette = r2(R.jt.recette);
+  R.boJ = !R.bo.cases && R.jt.nr > 0; /* boissons payées en jetons : colonnes « jetons » et valeur au prix des jetons */
+  if (R.boJ) { Object.keys(R.bo.produits).forEach(function (k) { var pr = R.bo.produits[k]; pr.cases = 0; pr.val = 0; Object.keys(pr.jm || {}).forEach(function (j) { pr.cases += pr.jm[j]; pr.val += pr.jm[j] * (+(R.jt.info[j] || {}).prix || 0); }); }); R.bo.cases = R.jt.nr; }
+  Object.keys(R.bo.produits).forEach(function (k) { var pr = R.bo.produits[k], c = R.bo.cats[pr.cat] || (R.bo.cats[pr.cat] = { q: 0, cases: 0, val: 0, items: [] }); c.q += pr.q; c.cases += pr.cases; c.val += pr.val || 0; c.items.push(pr); });
   ['recette', 'cash', 'bc'].forEach(function (k) { R[k] = r2(R[k]); });
   return R;
 }
@@ -1040,13 +1051,13 @@ function vSoirBand(R) {
     '<div class="split" role="img" aria-label="Cash ' + Math.round(pc) + ' %, Bancontact ' + Math.round(100 - pc) + ' %"><i style="width:' + pc + '%;background:var(--gold)"></i><i style="width:' + (tot ? 100 - pc : 0) + '%;background:#5E8F4E"></i></div>' +
     '<div class="split-legend num"><span><span class="dot" style="background:var(--gold)"></span>Cash <b>' + money(R.cash) + '</b> (' + Math.round(pc) + ' %)</span>' +
     '<span><span class="dot" style="background:#5E8F4E"></span>Bancontact <b>' + money(R.bc) + '</b> (' + Math.round(tot ? 100 - pc : 0) + ' %)</span></div>' +
-    '<div class="facts num"><strong>' + entT + '</strong> entrée' + (entT > 1 ? 's' : '') + ' (' + R.ent.personnes + ' payante' + (R.ent.personnes > 1 ? 's' : '') + ', ' + R.ent.preventes + ' prévente' + (R.ent.preventes > 1 ? 's' : '') + '), <strong>' + R.tk.cases + '</strong> case' + (R.tk.cases > 1 ? 's' : '') + ' vendue' + (R.tk.cases > 1 ? 's' : '') + ', <strong>' + R.bo.commandes + '</strong> commande' + (R.bo.commandes > 1 ? 's' : '') + ' de boissons' +
+    '<div class="facts num"><strong>' + entT + '</strong> entrée' + (entT > 1 ? 's' : '') + ' (' + R.ent.personnes + ' payante' + (R.ent.personnes > 1 ? 's' : '') + ', ' + R.ent.preventes + ' prévente' + (R.ent.preventes > 1 ? 's' : '') + '), ' + (R.jt.nv && !R.tk.cases ? '<strong>' + R.jt.nv + '</strong> jeton' + (R.jt.nv > 1 ? 's' : '') + ' vendu' + (R.jt.nv > 1 ? 's' : '') : '<strong>' + R.tk.cases + '</strong> case' + (R.tk.cases > 1 ? 's' : '') + ' vendue' + (R.tk.cases > 1 ? 's' : '')) + ', <strong>' + R.bo.commandes + '</strong> commande' + (R.bo.commandes > 1 ? 's' : '') + ' de boissons' +
     (R.ann.length ? '. ' + R.ann.length + ' enregistrement' + (R.ann.length > 1 ? 's' : '') + ' annulé' + (R.ann.length > 1 ? 's' : '') + ', non compté' + (R.ann.length > 1 ? 's' : '') : '') + '.</div></div></div>';
 }
 function vSoirRecette(R) {
   function row(lbl, g) { return '<tr><td class="bname"><strong>' + lbl + '</strong>' + (R.recette ? '<span class="sub num">' + Math.round(g.recette / R.recette * 100) + ' %</span>' : '') + '</td><td class="r num">' + money(g.cash) + '</td><td class="r num">' + money(g.bc) + '</td><td class="r num"><strong>' + money(g.recette) + '</strong></td></tr>'; }
-  return '<section class="half"><h3>Recette</h3><p class="lead">Seules les entrées et les tickets sont encaissés ; les boissons se paient en cases. Le paiement mixte est réparti entre cash et Bancontact.</p><div class="scroll"><table><thead><tr><th>Caisse</th><th class="r">Cash</th><th class="r">Bancontact</th><th class="r">Total</th></tr></thead><tbody>' +
-    row('Entrées', R.ent) + row('Tickets', R.tk) +
+  return '<section class="half"><h3>Recette</h3><p class="lead">' + (R.boJ || (R.jt.nv && !R.tk.cases) ? 'Seules les entrées et les jetons sont encaissés ; les boissons se paient en jetons.' : 'Seules les entrées et les tickets sont encaissés ; les boissons se paient en cases.') + ' Le paiement mixte est réparti entre cash et Bancontact.</p><div class="scroll"><table><thead><tr><th>Caisse</th><th class="r">Cash</th><th class="r">Bancontact</th><th class="r">Total</th></tr></thead><tbody>' +
+    row('Entrées', R.ent) + row(R.jt.nv && !R.tk.cases ? 'Jetons' : 'Tickets', R.tk) +
     '<tr class="tot"><td>Total</td><td class="r num">' + money(R.cash) + '</td><td class="r num">' + money(R.bc) + '</td><td class="r num">' + money(R.recette) + '</td></tr></tbody></table></div>' +
     (R.mixte ? '<p class="reconcile num">' + R.mixte + ' paiement' + (R.mixte > 1 ? 's' : '') + ' mixte' + (R.mixte > 1 ? 's' : '') + '.</p>' : '') + '</section>';
 }
@@ -1072,18 +1083,18 @@ function vSoirCases(R) {
 function vSoirBoissons(R) {
   var pc = R.pc, prods = Object.keys(R.bo.produits).map(function (k) { return R.bo.produits[k]; });
   if (!prods.length) return '<section><h3>Boissons</h3><p class="empty">Aucune commande de boissons.</p></section>';
-  var head = '<thead><tr><th>Boisson</th><th class="r">Quantité</th><th class="r">Cases</th><th class="r">Valeur</th><th class="r">Part</th></tr></thead>';
+  var head = '<thead><tr><th>Boisson</th><th class="r">Quantité</th><th class="r">' + (R.boJ ? 'Jetons' : 'Cases') + '</th><th class="r">Valeur</th><th class="r">Part</th></tr></thead>';
   function part(c) { return R.bo.cases ? Math.round(c / R.bo.cases * 100) : 0; }
-  function row(p) { return '<tr><td>' + esc(p.libelle) + (p.format === 'bouteille' ? '<span class="tag">bouteille</span>' : '') + '</td><td class="r num">' + p.q + '</td><td class="r num">' + p.cases + '</td><td class="r num">' + money(p.cases * pc) + '</td><td class="r num">' + part(p.cases) + ' %</td></tr>'; }
+  function row(p) { return '<tr><td>' + esc(p.libelle) + (p.format === 'bouteille' ? '<span class="tag">bouteille</span>' : '') + '</td><td class="r num">' + p.q + '</td><td class="r num">' + p.cases + '</td><td class="r num">' + money(R.boJ ? p.val : p.cases * pc) + '</td><td class="r num">' + part(p.cases) + ' %</td></tr>'; }
   var body;
   if (ART_VIEW === 'top') body = prods.sort(function (a, b) { return b.cases - a.cases || b.q - a.q; }).map(row).join('');
   else body = Object.keys(R.bo.cats).sort(function (a, b) { return R.bo.cats[b].cases - R.bo.cats[a].cases; }).map(function (c) {
     var k = R.bo.cats[c];
-    return '<tr class="cat"><td>' + esc(c) + '</td><td class="r num">' + k.q + '</td><td class="r num">' + k.cases + '</td><td class="r num">' + money(k.cases * pc) + '</td><td class="r num">' + part(k.cases) + ' %</td></tr>' + k.items.sort(function (a, b) { return b.cases - a.cases || b.q - a.q; }).map(row).join('');
+    return '<tr class="cat"><td>' + esc(c) + '</td><td class="r num">' + k.q + '</td><td class="r num">' + k.cases + '</td><td class="r num">' + money(R.boJ ? k.val : k.cases * pc) + '</td><td class="r num">' + part(k.cases) + ' %</td></tr>' + k.items.sort(function (a, b) { return b.cases - a.cases || b.q - a.q; }).map(row).join('');
   }).join('');
-  return '<section><h3>Boissons</h3><p class="lead">' + plur(R.bo.commandes, 'commande') + ', ' + plur(R.bo.cases, 'case') + ' barrée' + (R.bo.cases > 1 ? 's' : '') + '. La valeur est le nombre de cases × ' + money(pc) + '.</p>' +
+  return '<section><h3>Boissons</h3><p class="lead">' + plur(R.bo.commandes, 'commande') + ', ' + (R.boJ ? plur(R.bo.cases, 'jeton') + ' reçu' + (R.bo.cases > 1 ? 's' : '') + '. La valeur est celle des jetons reçus.' : plur(R.bo.cases, 'case') + ' barrée' + (R.bo.cases > 1 ? 's' : '') + '. La valeur est le nombre de cases × ' + money(pc) + '.') + '</p>' +
     '<div class="seg noprint" role="group" aria-label="Affichage"><button class="' + (ART_VIEW === 'cat' ? 'on' : '') + '" data-a="artview" data-v="cat">Par catégorie</button><button class="' + (ART_VIEW === 'top' ? 'on' : '') + '" data-a="artview" data-v="top">Du plus vendu au moins vendu</button></div>' +
-    '<div class="scroll"><table>' + head + '<tbody>' + body + '<tr class="tot"><td>Total</td><td class="r num"></td><td class="r num">' + R.bo.cases + '</td><td class="r num">' + money(R.bo.cases * pc) + '</td><td></td></tr></tbody></table></div></section>';
+    '<div class="scroll"><table>' + head + '<tbody>' + body + '<tr class="tot"><td>Total</td><td class="r num"></td><td class="r num">' + R.bo.cases + '</td><td class="r num">' + money(R.boJ ? R.bo.valeur : R.bo.cases * pc) + '</td><td></td></tr></tbody></table></div></section>';
 }
 function vSoirHours(R) {
   var slots = Object.keys(R.hours).map(Number); if (!slots.length) return '';
@@ -1114,11 +1125,12 @@ function vSoirApp(R) {
 }
 function soirDesc(r) {
   if (r.type === 'prevente') return 'Prévente ' + esc(r.code || '');
+  if (r.type === 'jetons') return (r.lignes || []).map(function (l) { return l.quantite + ' × ' + esc(l.libelle); }).join(', ');
   if (r.type === 'ticket') return plur(+r.cases || 0, 'case');
-  if (r.type === 'commande') return (r.lignes || []).map(function (l) { return l.quantite + ' × ' + esc(l.libelle); }).join(', ') + ' (' + plur(+r.totalCases || 0, 'case') + ')';
+  if (r.type === 'commande') return (r.lignes || []).map(function (l) { return l.quantite + ' × ' + esc(l.libelle); }).join(', ') + ' (' + (r.totalJetons ? plur(Object.keys(r.totalJetons).reduce(function (s, k) { return s + (+r.totalJetons[k] || 0); }, 0), 'jeton') : plur(+r.totalCases || 0, 'case')) + ')';
   return (r.lignes || []).map(function (l) { return l.quantite + ' × ' + esc(l.libelle); }).join(', ');
 }
-var SOIR_TYPE = { entree: 'Entrée', prevente: 'Prévente', ticket: 'Tickets', commande: 'Boissons' };
+var SOIR_TYPE = { entree: 'Entrée', prevente: 'Prévente', ticket: 'Tickets', jetons: 'Jetons', commande: 'Boissons' };
 function vSoirAnn(R) {
   if (!R.ann.length) return '<section><h3>Enregistrements annulés</h3><p class="empty">Aucun enregistrement annulé.</p></section>';
   return '<section><h3>Enregistrements annulés</h3><p class="lead">' + R.ann.length + ' enregistrement' + (R.ann.length > 1 ? 's' : '') + ', compté' + (R.ann.length > 1 ? 's' : '') + ' dans aucun total :</p><div class="scroll"><table class="cancel"><thead><tr><th>Heure</th><th>Appareil</th><th>Caisse</th><th>Détail</th><th class="r">Montant</th></tr></thead><tbody>' +
@@ -1133,6 +1145,7 @@ function soirCsv() {
   Object.keys(R.ent.produits).forEach(function (k) { var e = R.ent.produits[k]; a.push(['Entrées', e.libelle, '', '', e.q, '', e.m]); });
   a.push(['Entrées', 'Préventes (QR)', '', '', R.ent.preventes, '', 0]);
   if (R.ent.forcees) a.push(['Entrées', 'dont doublons acceptés', '', '', R.ent.forcees, '', '']);
+  Object.keys(R.jt.info).forEach(function (k) { var j = R.jt.info[k], v = R.jt.vendus[k] || 0, b = R.jt.recus[k] || 0; if (v || b) a.push(['Jetons', j.libelle + ' (vendus / reçus au bar : ' + v + ' / ' + b + ')', '', '', v, b, r2(v * (+j.prix || 0))]); });
   a.push(['Tickets', 'Cases vendues', '', '', R.tk.ventes, R.tk.cases, R.tk.recette], ['Tickets', 'Cartes complètes', '', '', R.tk.cartes, '', ''], ['Tickets', 'Cases à l’unité', '', '', R.tk.seules, '', '']);
   Object.keys(R.bo.produits).map(function (k) { return R.bo.produits[k]; }).sort(function (x, y) { return x.cat.localeCompare(y.cat) || y.cases - x.cases; }).forEach(function (p) { a.push(['Boissons', p.libelle, p.cat, p.format || '', p.q, p.cases, p.cases * pc]); });
   a.push(['Boissons', 'Total cases barrées', '', '', R.bo.commandes, R.bo.cases, R.bo.cases * pc], ['Cases', 'Non barrées (vendues − barrées)', '', '', '', R.tk.cases - R.bo.cases, '']);
@@ -1275,7 +1288,7 @@ function featApply() {
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
   MODULES = MODULES_ALL.filter(function (m) { return SOIREE ? m.id !== 'sapin' : m.id !== 'chloro'; });
-  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return !SOIREE || x.id !== 'ticket'; });
+  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return !SOIREE || x.id !== 'ticket' || FEAT('imprimante'); });
   if (!SUBS.parametres.some(function (x) { return x.id === SUB.parametres; })) SUB.parametres = 'apparence';
   if (MOD !== 'accueil' && !modById(MOD)) MOD = 'accueil';
 }
@@ -3420,8 +3433,8 @@ function finalizeCat(d, version) {
   delete c.exemple; c.version = version; c.date = todayIso();
   if (isSoiree(c)) {
     c.entrees.forEach(function (e, i) { e.ordre = i + 1; e.prix = Math.round(e.prix * 100) / 100; });
-    c.categories.forEach(function (k, i) { k.ordre = i + 1; k.produits.forEach(function (p, j) { p.ordre = j + 1; p.cases = Math.round(p.cases); }); });
-    c.tickets = { prixCase: Math.round(+c.tickets.prixCase * 100) / 100, casesParCarte: Math.round(+c.tickets.casesParCarte) };
+    c.categories.forEach(function (k, i) { k.ordre = i + 1; k.produits.forEach(function (p, j) { p.ordre = j + 1; p.cases = Math.round(p.cases); if (p.jetons) p.jetons = jtCleanA(p.jetons); }); });
+    c.tickets = soTicketsOut(c.tickets);
     var o = { format: c.format, formatVersion: c.formatVersion || 1, version: c.version, date: c.date, soiree: c.soiree || '', entrees: c.entrees, tickets: c.tickets, boissons: c.categories };
     Object.keys(c).forEach(function (k) { if (!(k in o) && k !== 'categories' && k !== 'pointsDeVente') o[k] = c[k]; });
     return o;
@@ -3479,8 +3492,9 @@ function catErrors(d) {
   if (!d) return e;
   if (isSoiree(d)) {
     var t = d.tickets || {}, seenE = {};
-    if (!(+t.prixCase > 0)) e.push('Tickets : le prix d\u2019une case doit être un montant supérieur à 0.');
-    if (!(Math.round(+t.casesParCarte) === +t.casesParCarte && +t.casesParCarte > 0)) e.push('Tickets : le nombre de cases par carte doit être un nombre entier supérieur à 0.');
+    if (soJM(d)) e = e.concat(soJetErrors(d));
+    if (!soJM(d) && !(+t.prixCase > 0)) e.push('Tickets : le prix d\u2019une case doit être un montant supérieur à 0.');
+    if (!soJM(d) && !(Math.round(+t.casesParCarte) === +t.casesParCarte && +t.casesParCarte > 0)) e.push('Tickets : le nombre de cases par carte doit être un nombre entier supérieur à 0.');
     d.entrees.forEach(function (x, i) { var n = String(x.libelle || '').trim();
       if (!n) e.push('Entrée n° ' + (i + 1) + ' : le libellé est vide.');
       if (typeof x.prix !== 'number' || isNaN(x.prix) || x.prix < 0) e.push('Entrée « ' + (n || 'n° ' + (i + 1)) + ' » : le prix n\u2019est pas un montant valide.');
@@ -3492,7 +3506,7 @@ function catErrors(d) {
       if (seenC[k.id]) e.push('Identifiant de catégorie en double : ' + k.id + '.'); seenC[k.id] = 1;
       k.produits.forEach(function (p, j) { var pn = String(p.libelle || '').trim();
         if (!pn) e.push(kn + ', boisson n° ' + (j + 1) + ' : le libellé est vide.');
-        if (!(Math.round(p.cases) === p.cases && p.cases >= 1)) e.push(kn + ', ' + (pn || 'boisson n° ' + (j + 1)) + ' : le nombre de cases doit être un entier (1 ou plus).');
+        if (!soJM(d) && !(Math.round(p.cases) === p.cases && p.cases >= 1)) e.push(kn + ', ' + (pn || 'boisson n° ' + (j + 1)) + ' : le nombre de cases doit être un entier (1 ou plus).');
         if (seenP[p.id]) e.push('Identifiant de boisson en double : ' + p.id + ' (' + (pn || '?') + ').'); seenP[p.id] = 1; });
     });
     return e;
@@ -3521,7 +3535,8 @@ function catDiff(base, cur) {
     function lab(p) { return p.libelle + (p.format === 'bouteille' ? ' (bouteille)' : ''); }
     var A = idxS(bs), B = idxS(cur);
     Object.keys(B).forEach(function (id) { if (!A[id]) out.add.push(lab(B[id].p)); else { var x = A[id].p, y = B[id].p;
-      if (x.cases !== y.cases) out.prix.push(lab(y) + ' : ' + x.cases + ' → ' + y.cases + ' case' + (y.cases > 1 ? 's' : ''));
+      if (soJM(cur) && JSON.stringify(jtCleanA(x.jetons)) !== JSON.stringify(jtCleanA(y.jetons))) out.prix.push(lab(y) + ' : prix en jetons modifié');
+      else if (!soJM(cur) && x.cases !== y.cases) out.prix.push(lab(y) + ' : ' + x.cases + ' → ' + y.cases + ' case' + (y.cases > 1 ? 's' : ''));
       else if (x.libelle !== y.libelle || x.format !== y.format || !!x.actif !== !!y.actif || A[id].k !== B[id].k) out.other++; } });
     Object.keys(A).forEach(function (id) { if (!B[id]) out.rem.push(lab(A[id].p)); });
     var ea = {}; (bs ? bs.entrees : []).forEach(function (x) { ea[x.id] = x; });
@@ -3529,6 +3544,8 @@ function catDiff(base, cur) {
     Object.keys(ea).forEach(function (k) { out.rem.push('Entrée ' + ea[k].libelle); });
     if (bs && +bs.tickets.prixCase !== +cur.tickets.prixCase) out.prix.push('Prix d\u2019une case : ' + money(+bs.tickets.prixCase) + ' → ' + money(+cur.tickets.prixCase));
     if (bs && +bs.tickets.casesParCarte !== +cur.tickets.casesParCarte) out.prix.push('Cases par carte : ' + bs.tickets.casesParCarte + ' → ' + cur.tickets.casesParCarte);
+    if (bs && soJM(bs) !== soJM(cur)) out.prix.push('Boissons payées en ' + (soJM(cur) ? 'jetons' : 'cases'));
+    if (bs && soJM(cur) && JSON.stringify(soTicketsOut(bs.tickets).jetons) !== JSON.stringify(soTicketsOut(cur.tickets).jetons)) out.prix.push('Jetons modifiés : ' + soJets(cur).map(function (j) { return j.libelle + ' ' + money(+j.prix || 0); }).join(', '));
     if (bs && (bs.soiree || '') !== (cur.soiree || '')) out.prix.push('Nom de la soirée : ' + (bs.soiree || '—') + ' → ' + (cur.soiree || '—'));
     return out;
   }
@@ -3600,12 +3617,14 @@ function vSoireeTop() {
   }).join('');
   return '<section><h3>Soirée</h3><div class="sogrid">' +
       '<label class="fl" for="soNom">Nom de la soirée<input type="text" id="soNom" data-cf="so.nom" value="' + esc(d.soiree || '') + '"></label>' +
+      '<label class="fl" for="soMode">Paiement des boissons<select id="soMode" data-cf="so.mode"><option value="cases"' + (soJM(d) ? '' : ' selected') + '>Cartes à cases</option><option value="jetons"' + (soJM(d) ? ' selected' : '') + '>Jetons</option></select></label>' +
+      (soJM(d) ? '</div>' + vJetonsEd(d) + '</section>' :
       '<label class="fl" for="soPc">Prix d\u2019une case (€)<input type="text" inputmode="decimal" class="num" id="soPc" data-cf="so.prixCase" value="' + String(t.prixCase == null ? '' : t.prixCase).replace('.', ',') + '"></label>' +
       '<label class="fl" for="soCc">Cases par carte<input type="text" inputmode="numeric" class="num" id="soCc" data-cf="so.casesParCarte" value="' + esc(t.casesParCarte == null ? '' : t.casesParCarte) + '"></label></div>' +
-      '<p class="hint" id="soCarte">Une carte de tickets vaut ' + (pc && +t.casesParCarte ? money(pc * t.casesParCarte) : '—') + '.</p></section>' +
+      '<p class="hint" id="soCarte">Une carte de tickets vaut ' + (pc && +t.casesParCarte ? money(pc * t.casesParCarte) : '—') + '.</p></section>') +
     '<section><h3>Entrées</h3><p class="lead">Les tarifs proposés à la caisse Entrées.</p><div class="scroll"><table class="ptab"><thead><tr><th>Entrée</th><th class="r">Prix (€)</th><th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="4" class="empty">Aucune entrée.</td></tr>') + '</tbody></table></div>' +
     '<button class="btn" data-c="eAdd">+ Ajouter une entrée</button></section>' +
-    '<p class="lead" style="grid-column:span 12;margin:0">Boissons : le prix se compte en cases à barrer (1 case = <span id="soCase">' + (pc ? money(pc) : '—') + '</span>).</p>';
+    '<p class="lead" style="grid-column:span 12;margin:0">' + (soJM(d) ? 'Boissons : le prix se compte en jetons de chaque type (le bar reçoit ces jetons).' : 'Boissons : le prix se compte en cases à barrer (1 case = <span id="soCase">' + (pc ? money(pc) : '—') + '</span>).') + '</p>';
 }
 function vPdv() {
   return '<section><h3>Points de vente</h3><p class="lead">Chaque appareil de caisse est assigné une fois à l’un d’eux. Masquer un point de vente le retire du choix sur les appareils.</p>' +
@@ -3616,12 +3635,12 @@ function vPdv() {
 }
 function vCategory(k, ci) {
   var n = CAT.data.categories.length, conf = CAT.confirm && CAT.confirm.type === 'catDel' && CAT.confirm.ci === ci;
-  var so = isSoiree(CAT.data), pc = prixCase(CAT.data);
+  var so = isSoiree(CAT.data), pc = prixCase(CAT.data), jm = so && soJM(CAT.data);
   var rows = k.produits.map(function (p, pi) {
     return '<tr class="' + (p.actif ? '' : 'off') + '"><td><input type="text" id="lib-' + esc(p.id) + '" aria-label="Libellé" data-cf="p.libelle" data-ci="' + ci + '" data-pi="' + pi + '" value="' + esc(p.libelle) + '"></td>' +
       (so ? '<td><select aria-label="Format" data-cf="p.format" data-ci="' + ci + '" data-pi="' + pi + '"><option value="verre"' + (p.format !== 'bouteille' ? ' selected' : '') + '>Verre</option><option value="bouteille"' + (p.format === 'bouteille' ? ' selected' : '') + '>Bouteille</option></select></td>' +
-        '<td class="r"><input type="text" inputmode="numeric" class="price num" id="cases-' + esc(p.id) + '" aria-label="Nombre de cases" data-cf="p.cases" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.cases) ? '' : p.cases) + '"></td>' +
-        '<td class="r num faint" id="eq-' + esc(p.id) + '">' + (pc && p.cases > 0 ? money(p.cases * pc) : '—') + '</td>'
+        (jm ? soJetCells(p, ci, pi) : '<td class="r"><input type="text" inputmode="numeric" class="price num" id="cases-' + esc(p.id) + '" aria-label="Nombre de cases" data-cf="p.cases" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.cases) ? '' : p.cases) + '"></td>' +
+        '<td class="r num faint" id="eq-' + esc(p.id) + '">' + (pc && p.cases > 0 ? money(p.cases * pc) : '—') + '</td>')
       : '<td class="r"><input type="text" inputmode="decimal" class="price num" id="prix-' + esc(p.id) + '" aria-label="Prix en euros" data-cf="p.prix" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.prix) ? '' : String(p.prix).replace('.', ',')) + '"></td>') +
       '<td class="c"><input type="checkbox" aria-label="Visible en caisse" data-cf="p.actif" data-ci="' + ci + '" data-pi="' + pi + '"' + (p.actif ? ' checked' : '') + '></td>' +
       '<td class="r ord"><button data-c="pUp" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Monter"' + (pi ? '' : ' disabled') + '>↑</button><button data-c="pDown" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Descendre"' + (pi < k.produits.length - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="pDel" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Supprimer ' + esc(p.libelle) + '">✕</button></td></tr>';
@@ -3631,7 +3650,7 @@ function vCategory(k, ci) {
     (so ? '' : '<label class="tog" title="Afficher le nom de la catégorie devant l’article dans le panier et les ventes"><input type="checkbox" data-cf="c.prefixe" data-ci="' + ci + '"' + (k.prefixe !== false ? ' checked' : '') + '>Nom devant l’article</label>') +
     '<span class="ord"><button data-c="cUp" data-ci="' + ci + '" aria-label="Monter la catégorie"' + (ci ? '' : ' disabled') + '>↑</button><button data-c="cDown" data-ci="' + ci + '" aria-label="Descendre la catégorie"' + (ci < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="askCatDel" data-ci="' + ci + '">Supprimer</button></span></div></div>' +
     (conf ? '<div class="alert confirm">Supprimer « ' + esc(k.nom) + ' » et ses ' + k.produits.length + ' article(s) ? <span class="cbtns"><button class="btn danger" data-c="catDel" data-ci="' + ci + '">Supprimer</button><button class="btn" data-c="cancel">Annuler</button></span></div>' : '') +
-    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so ? '<th>Format</th><th class="r">Cases</th><th class="r">Soit</th>' : '<th class="r">Prix (€)</th>') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? 6 : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
+    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so ? '<th>Format</th>' + (jm ? soJetHead() : '<th class="r">Cases</th><th class="r">Soit</th>') : '<th class="r">Prix (€)</th>') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? (jm ? 5 + soJets(CAT.data).length : 6) : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
     '<button class="btn" data-c="pAdd" data-ci="' + ci + '">+ Ajouter ' + (so ? 'une boisson' : 'un article') + '</button></section>';
 }
 /* Après une saisie : on met à jour seulement l'état, les alertes et le bouton Publier (le focus reste dans le champ) */
@@ -3695,16 +3714,90 @@ function catClick(el) {
   else if (c === 'pDown') mv(d.categories[ci].produits, pi, pi + 1);
   else if (c === 'pDel') d.categories[ci].produits.splice(pi, 1);
   else if (c === 'eAdd') { var te = {}; d.entrees.forEach(function (x) { te[x.id] = 1; }); var eid = uid('entree', te); d.entrees.push({ id: eid, libelle: '', prix: NaN, ordre: d.entrees.length + 1, actif: true }); saveDraft(); render(); var fe = document.getElementById('ent-' + eid); if (fe) fe.focus(); return; }
+  else if (/^j(Add|Del|Up|Down)$/.test(c)) { if (soJetClick(c, el, d) === true) return; }
   else if (c === 'eDel') d.entrees.splice(+el.getAttribute('data-i'), 1);
   else if (c === 'eUp') { var ei = +el.getAttribute('data-i'); mv(d.entrees, ei, ei - 1); }
   else if (c === 'eDown') { var ej = +el.getAttribute('data-i'); mv(d.entrees, ej, ej + 1); }
-  else if (c === 'pAdd') { var k = d.categories[ci]; var id = uid(slug(k.id).slice(0, 8) + '-', allProductIds()); k.produits.push(isSoiree(d) ? { id: id, libelle: '', format: 'verre', cases: NaN, ordre: k.produits.length + 1, actif: true } : { id: id, libelle: '', prix: NaN, ordre: k.produits.length + 1, actif: true }); saveDraft(); render(); var f = document.getElementById('lib-' + id); if (f) f.focus(); return; }
+  else if (c === 'pAdd') { var k = d.categories[ci]; var id = uid(slug(k.id).slice(0, 8) + '-', allProductIds()); k.produits.push(isSoiree(d) ? { id: id, libelle: '', format: 'verre', cases: NaN, jetons: {}, ordre: k.produits.length + 1, actif: true } : { id: id, libelle: '', prix: NaN, ordre: k.produits.length + 1, actif: true }); saveDraft(); render(); var f = document.getElementById('lib-' + id); if (f) f.focus(); return; }
   else if (c === 'catAdd') { var t = {}; d.categories.forEach(function (x) { t[x.id] = 1; }); var cid = uid('cat', t); d.categories.push({ id: cid, nom: '', ordre: d.categories.length + 1, actif: true, produits: [] }); saveDraft(); render(); var g = document.getElementById('cat-' + cid); if (g) { g.focus(); g.scrollIntoView({ block: 'center' }); } return; }
   else if (c === 'pdvAdd') { var tp = {}; d.pointsDeVente.forEach(function (x) { tp[x.id] = 1; }); d.pointsDeVente.push({ id: uid('pdv', tp), nom: '', actif: true }); saveDraft(); render(); var h = document.getElementById('pdv-' + (d.pointsDeVente.length - 1)); if (h) h.focus(); return; }
   saveDraft(); render();
 }
+/* ================= v29 : catalogue de soirée en mode « jetons » ================= */
+function soJM(d) { return !!(d && d.tickets && d.tickets.mode === 'jetons'); }
+function soJets(d, all) { var l = (d && d.tickets && Array.isArray(d.tickets.jetons)) ? d.tickets.jetons : []; return all ? l : l.filter(function (j) { return j.actif !== false; }); }
+function jtCleanA(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { var n = Math.round(+m[k] || 0); if (n > 0) o[k] = n; }); return o; }
+function soJetVal(d, m) { var v = 0; soJets(d, true).forEach(function (j) { v += (+j.prix || 0) * ((m || {})[j.id] || 0); }); return Math.round(v * 100) / 100; }
+var JET_COLORS = ['#E0B262', '#E4405F', '#5B8DEF', '#6FC3A0', '#9B6FD0', '#F57C00'];
+function vJetonsEd(d) {
+  var L = soJets(d, true);
+  var rows = L.map(function (j, i) {
+    return '<tr class="' + (j.actif !== false ? '' : 'off') + '"><td><input type="text" id="jet-' + esc(j.id) + '" aria-label="Nom du jeton" data-cf="j.libelle" data-i="' + i + '" value="' + esc(j.libelle || '') + '" placeholder="ex. Jeton rouge"></td>' +
+      '<td class="r"><input type="text" inputmode="decimal" class="price num" aria-label="Valeur en euros" data-cf="j.prix" data-i="' + i + '" value="' + (isNaN(j.prix) || j.prix == null ? '' : String(j.prix).replace('.', ',')) + '"></td>' +
+      '<td class="c"><input type="color" aria-label="Couleur" data-cf="j.couleur" data-i="' + i + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(j.couleur || '') ? j.couleur : JET_COLORS[i % JET_COLORS.length]) + '" style="width:48px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px"></td>' +
+      '<td class="c"><input type="checkbox" aria-label="Visible en caisse" data-cf="j.actif" data-i="' + i + '"' + (j.actif !== false ? ' checked' : '') + '></td>' +
+      '<td class="r ord"><button data-c="jUp" data-i="' + i + '" aria-label="Monter"' + (i ? '' : ' disabled') + '>↑</button><button data-c="jDown" data-i="' + i + '" aria-label="Descendre"' + (i < L.length - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="jDel" data-i="' + i + '" aria-label="Supprimer">✕</button></td></tr>';
+  }).join('');
+  return '<h4 style="margin:14px 0 4px">Jetons</h4><p class="hint">Chaque jeton a une valeur et une couleur. À la caisse Jetons, on les vend par type et quantité, ou à partir d’un budget. Au bar, chaque boisson coûte un nombre de jetons de chaque type.</p>' +
+    '<div class="scroll"><table class="ptab"><thead><tr><th>Jeton</th><th class="r">Valeur (€)</th><th class="c">Couleur</th><th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" class="empty">Aucun jeton : ajoutez-en au moins un.</td></tr>') + '</tbody></table></div>' +
+    '<button class="btn" data-c="jAdd">+ Ajouter un jeton</button>';
+}
+function soJetHead() { return soJets(CAT.data).map(function (j) { return '<th class="r" title="Nombre de jetons « ' + esc(j.libelle) + ' »"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + esc(j.couleur || '#888') + ';margin-right:4px"></span>' + esc(j.libelle || '?') + '</th>'; }).join('') + '<th class="r">Soit</th>'; }
+function soJetCells(p, ci, pi) {
+  var m = p.jetons || {};
+  return soJets(CAT.data).map(function (j) { return '<td class="r"><input type="text" inputmode="numeric" class="price num" style="max-width:70px" aria-label="Jetons ' + esc(j.libelle) + '" data-cf="p.jet" data-j="' + esc(j.id) + '" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (m[j.id] || '') + '"></td>'; }).join('') +
+    '<td class="r num faint" id="eq-' + esc(p.id) + '">' + (soJetVal(CAT.data, m) ? money(soJetVal(CAT.data, m)) : '—') + '</td>';
+}
+function soTicketsOut(t) {
+  var o = { prixCase: Math.round(+t.prixCase * 100) / 100, casesParCarte: Math.round(+t.casesParCarte) };
+  if (t.mode === 'jetons') { o.mode = 'jetons'; o.jetons = (t.jetons || []).map(function (j, i) { return { id: j.id, libelle: String(j.libelle || '').trim(), prix: Math.round(+j.prix * 100) / 100, couleur: j.couleur || JET_COLORS[i % JET_COLORS.length], ordre: i + 1, actif: j.actif !== false }; }); }
+  else if (Array.isArray(t.jetons) && t.jetons.length) o.jetons = t.jetons; // gardés si l'on revient aux jetons
+  return o;
+}
+function soJetErrors(d) {
+  var e = [], seen = {}, act = soJets(d);
+  if (!act.length) e.push('Jetons : ajoutez au moins un jeton visible.');
+  soJets(d, true).forEach(function (j, i) { var n = String(j.libelle || '').trim();
+    if (!n) e.push('Jeton n° ' + (i + 1) + ' : le nom est vide.');
+    if (!(+j.prix > 0)) e.push('Jeton « ' + (n || 'n° ' + (i + 1)) + ' » : la valeur doit être un montant supérieur à 0.');
+    if (seen[j.id]) e.push('Identifiant de jeton en double : ' + j.id + '.'); seen[j.id] = 1; });
+  d.categories.forEach(function (k) { if (k.actif === false) return; k.produits.forEach(function (p) { if (p.actif === false) return; var m = jtCleanA(p.jetons), ok = act.some(function (j) { return m[j.id] > 0; });
+    if (!ok) e.push((k.nom || 'Catégorie') + ', ' + (p.libelle || 'boisson') + ' : indiquez le prix en jetons (au moins un jeton visible).'); }); });
+  return e;
+}
+function soJetInput(f, el, d) {
+  var i = +el.getAttribute('data-i'), val = el.type === 'checkbox' ? el.checked : el.value, L = soJets(d, true);
+  if (f === 'so.mode') { d.tickets.mode = val === 'jetons' ? 'jetons' : 'cases'; if (d.tickets.mode === 'jetons' && !L.length) d.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }]; saveDraft(); render(); return true; }
+  if (f === 'j.libelle') { L[i].libelle = val; return true; }
+  if (f === 'j.prix') { L[i].prix = parsePrice(val); soJetEqRefresh(d); return true; }
+  if (f === 'j.couleur') { L[i].couleur = val; return true; }
+  if (f === 'j.actif') { L[i].actif = val; saveDraft(); render(); return true; }
+  if (f === 'p.jet') { var p = d.categories[+el.getAttribute('data-ci')].produits[+el.getAttribute('data-pi')], n = parseInt(val, 10); p.jetons = p.jetons || {}; if (n > 0) p.jetons[el.getAttribute('data-j')] = n; else delete p.jetons[el.getAttribute('data-j')]; soJetEqRefresh(d); return true; }
+  return false;
+}
+function soJetEqRefresh(d) { d.categories.forEach(function (k) { k.produits.forEach(function (p) { var q = document.getElementById('eq-' + p.id), v = soJetVal(d, p.jetons); if (q && soJM(d)) q.textContent = v ? money(v) : '—'; }); }); }
+function soJetClick(c, el, d) {
+  var i = +el.getAttribute('data-i'), L = d.tickets.jetons = soJets(d, true);
+  if (c === 'jAdd') { var t = {}; L.forEach(function (x) { t[x.id] = 1; }); var id = uid('jeton-', t); L.push({ id: id, libelle: '', prix: NaN, couleur: JET_COLORS[L.length % JET_COLORS.length], actif: true }); saveDraft(); render(); var f = document.getElementById('jet-' + id); if (f) f.focus(); return true; }
+  if (c === 'jDel') { L.splice(i, 1); return 'r'; }
+  if (c === 'jUp') { mv(L, i, i - 1); return 'r'; }
+  if (c === 'jDown') { mv(L, i, i + 1); return 'r'; }
+  return false;
+}
+/* Bilan de soirée (fichiers des appareils) : jetons vendus et reçus au bar */
+function vSoirJetons(R) {
+  var ids = Object.keys(R.jt.info);
+  if (!ids.length) return '';
+  var rows = ids.map(function (k) { var j = R.jt.info[k], a = R.jt.vendus[k] || 0, b = R.jt.recus[k] || 0;
+    return '<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + esc(j.couleur || '#888') + ';margin-right:6px"></span>' + esc(j.libelle) + ' <span class="faint">(' + money(j.prix) + ')</span></td><td class="r num">' + a + '</td><td class="r num">' + money(a * j.prix) + '</td><td class="r num">' + b + '</td><td class="r num' + (a - b < 0 ? ' warn' : '') + '">' + (a - b) + '</td></tr>'; }).join('');
+  return '<section><h3>Jetons</h3><p class="lead">Jetons vendus à la caisse Jetons et reçus au bar des Boissons. L’écart correspond aux jetons encore en poche (ou à des fichiers manquants s’il est négatif).</p>' +
+    '<div class="scroll"><table><thead><tr><th>Jeton</th><th class="r">Vendus</th><th class="r">Montant</th><th class="r">Reçus au bar</th><th class="r">Écart</th></tr></thead><tbody>' + rows +
+    '<tr class="tot"><td>Total</td><td class="r num">' + R.jt.nv + '</td><td class="r num">' + money(R.jt.recette) + '</td><td class="r num">' + R.jt.nr + '</td><td class="r num">' + (R.jt.nv - R.jt.nr) + '</td></tr></tbody></table></div></section>';
+}
+
 function catInput(el) {
   var f = el.getAttribute('data-cf'), ci = +el.getAttribute('data-ci'), pi = +el.getAttribute('data-pi'), i = +el.getAttribute('data-i'), d = CAT.data, val = el.type === 'checkbox' ? el.checked : el.value;
+  if (soJetInput(f, el, d)) { catSoftRefresh(); return; }
   if (f === 'pdv.nom') d.pointsDeVente[i].nom = val;
   else if (f === 'pdv.actif') d.pointsDeVente[i].actif = val;
   else if (f === 'c.nom') d.categories[ci].nom = val;

@@ -282,3 +282,11 @@ label.f input{height:52px;border:1px solid var(--line2);border-radius:10px;paddi
 .phone .hide-phone{display:none}
 .phone:not(.framed) #app{padding-top:env(safe-area-inset-top,0px)}
 .catblock{max-width:720px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--warn-bg);color:var(--warn-text);border:1px solid var(--warn-text)}.catblock b{font-size:17px}.catblock .btn{margin-top:4px}.ctiles.off{opacity:.4;pointer-events:none}
+.ctiles{display:flex;flex-wrap:wrap;justify-content:center}.ctile{flex:1 1 260px;max-width:330px;align-items:center;text-align:center}.ctile>div{align-items:center}
+.phone .ctile{flex-basis:100%;max-width:none;justify-content:center}.phone .ctile>div{align-items:flex-start;text-align:left}
+.jchip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--jc);font-weight:700;font-size:14px;white-space:nowrap}.jchip i{width:12px;height:12px;border-radius:50%;background:var(--jc)}
+.jtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.jtile{border:2px solid var(--jc);border-radius:16px;background:var(--surface2);display:flex;flex-direction:column;overflow:hidden}
+.jadd{border:none;background:transparent;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 10px}.jadd i{width:34px;height:34px;border-radius:50%;background:var(--jc);box-shadow:inset 0 0 0 4px rgba(255,255,255,.25)}.jadd b{font-size:18px}.jadd small{color:var(--muted);font-weight:700}
+.jq{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line2)}.jq button{width:52px;height:46px;border:none;background:transparent;color:var(--text);font-size:24px;font-weight:800}.jq button:disabled{opacity:.3}.jq span{font-size:22px;font-weight:800}
+.sale .act{flex-wrap:wrap;gap:6px}
+.prod .p.jp{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.jrecv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;text-transform:none;letter-spacing:0}.jrecv.big .jchip{font-size:18px;padding:6px 14px}
