@@ -9,11 +9,6 @@ window.CAISSE_CLIENT = {
    "id": "soiree",
    "nom": "Chrlorophylle Night",
    "type": "soiree"
-  },
-  {
-   "id": "guinguette",
-   "nom": "Guinguette de Noël",
-   "type": "simple"
   }
  ],
  "cle": {
