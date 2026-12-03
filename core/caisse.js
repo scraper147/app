@@ -1,4 +1,4 @@
-/* caisse · caisse · v30 — code commun à tous les amis */
+/* caisse · caisse · v34 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -47,17 +47,19 @@ var CLIENT = window.CLIENT || { id: '_', donnees: 'github' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
 var APP_ID = window.APP_ID || (/\/admin\//.test(location.pathname) ? 'admin' : /\/soiree\//.test(location.pathname) ? 'soiree' : 'caisse');
-/* v30 : un seul type d'app. Le « mode de paiement au bar » (Admin › Catalogue, publié dans config.json : modeBar) choisit l'écran :
-   'argent' = Caisse (articles en €), 'cases' ou 'jetons' = Caisse Soirée (Entrées, Cases/Jetons, Boissons). Copie sur l'appareil : KP + 'modeBar'
-   (lue par core/start.js avant de charger le code). Sans réglage : ancienne app « soirée » → cases, sinon argent. */
-var MODE_KEY = KP + 'modeBar';
+/* v31 : un seul type d'app. L'écran est la Caisse ; seules les anciennes apps « soirée » gardent l'écran Soirée tant qu'elles
+   ne sont pas converties (config.json : ecran = 'caisse' | 'soiree' ; copie sur l'appareil : KP + 'ecran', lue par core/start.js).
+   Le mode de paiement au bar (argent, cases, jetons) est dans le catalogue ; config.json en garde une copie (modeBar). */
+var MODE_KEY = KP + 'modeBar', ECRAN_KEY = KP + 'ecran';
 function modeBar() { var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (e) {} return ['argent', 'cases', 'jetons'].indexOf(m) >= 0 ? m : (CLIENT.type === 'soiree' ? 'cases' : 'argent'); }
-function modeSet(m) {
-  if (['argent', 'cases', 'jetons'].indexOf(m) < 0) return;
-  var was = modeBar(); try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
-  if ((was === 'argent') !== (m === 'argent') && (APP_ID !== 'admin' || window.ADMIN_MODE_RELOAD !== false)) setTimeout(function () { location.reload(); }, 50);
+function modeSet(m) { if (['argent', 'cases', 'jetons'].indexOf(m) >= 0) try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+function ecran() { var e = ''; try { e = localStorage.getItem(ECRAN_KEY) || ''; } catch (x) {} if (e === 'caisse' || e === 'soiree') return e; var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (x) {} return CLIENT.type === 'soiree' && m !== 'argent' ? 'soiree' : 'caisse'; }
+function ecranSet(e) {
+  if (e !== 'caisse' && e !== 'soiree') return;
+  var was = ecran(); try { localStorage.setItem(ECRAN_KEY, e); } catch (x) {}
 }
-var SOIREE = APP_ID === 'admin' ? modeBar() !== 'argent' : APP_ID === 'soiree'; // écran Soirée (cases ou jetons) / Admin de la soirée
+var SOIREE = false; // v34 : une seule caisse ; une ancienne app soirée est convertie à l'ouverture de son Admin
+function soireeAncienne() { return CLIENT.type === 'soiree' || ecran() === 'soiree'; }
 var DEPOT_CAISSE = 'depot/caisse', DEPOT_VENTES = 'depot/ventes'; // dépôts « virtuels » des apps → dossiers du dépôt privé du client (GH_MAP)
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
 var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
@@ -161,7 +163,7 @@ if (document.body) setTimeout(caisseUnlockScreen, 0); else document.addEventList
   window.fetch = function (input, opts) {
     var url = String(input && input.url ? input.url : input);
     if (url.indexOf('https://api.github.com') === 0) return ghReal(url.slice(22), opts || {});
-    var mf = /^(?:\.\/)?(catalogue|config|theme|photos|offres)\.json(\?|$)/.exec(url);
+    var mf = /^(?:\.\/)?(catalogue|config|theme|photos|offres|preventes)\.json(\?|$)/.exec(url);
     if (mf) {
       var vr = mf[1] === 'catalogue' && APP_ID === 'soiree' ? 'depot/soiree' : DEPOT_CAISSE;
       return ghReal('/repos/' + vr + '/contents/' + mf[1] + '.json', { headers: { Accept: 'application/vnd.github.raw' } });
@@ -211,7 +213,8 @@ var FEATURES = [
   { id: 'caisse', nom: 'Caisse du jour', items: [
     { id: 'fond', nom: 'Fond de caisse', desc: 'Demandé à l’ouverture ; onglet Caisse de l’Admin.' },
     { id: 'mouvements', nom: 'Retraits et ajouts d’argent', desc: '', req: 'fond' },
-    { id: 'decompte', nom: 'Décompte final', desc: 'Au total ou en billets et pièces, avec l’écart.', req: 'fond' } ] },
+    { id: 'decompte', nom: 'Décompte final', desc: 'Au total ou en billets et pièces, avec l’écart.', req: 'fond' },
+    { id: 'apresMinuit', nom: 'Journée jusqu’à 6 h du matin', desc: 'Pour les soirées : les ventes entre minuit et 6 h comptent dans la journée de la veille (fichier des ventes, caisse du jour, bilan).', off: true } ] },
   { id: 'stock', nom: 'Stock', items: [
     { id: 'stock', nom: 'Stock par stand', desc: 'Livraisons, transferts et restant par stand (Admin).' },
     { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: '', req: 'stock' },
@@ -223,27 +226,13 @@ var FEATURES = [
   { id: 'suivi', nom: 'Suivi des ventes', items: [
     { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' },
     { id: 'historiqueAdmin', nom: 'Historique de vente (Admin)', desc: '' } ] },
+  { id: 'entrees', nom: 'Entrées et préventes', items: [
+    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] },
   { id: 'options', nom: 'Modules en option', items: [
     { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas.', off: true } ] }
 ];
 /* Fonctionnalités de la Caisse Soirée (app de type soirée) */
-var FEATURES_SOIREE = [
-  { id: 'parties', nom: 'Parties de la caisse', items: [
-    { id: 'entrees', nom: 'Entrées', desc: 'Entrées payantes et tables VIP.' },
-    { id: 'tickets', nom: 'Tickets', desc: 'Cartes à cases (vente à la case ou selon un budget).' },
-    { id: 'boissons', nom: 'Boissons', desc: 'Commandes payées en cases.' },
-    { id: 'preventes', nom: 'Scan des préventes', desc: 'Bouton « Scanner une prévente » dans les Entrées.', req: 'entrees' } ] },
-  { id: 'paiement', nom: 'Paiement', items: [
-    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
-    { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
-  { id: 'historique', nom: 'Historique et envoi', items: [
-    { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
-    { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
-    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] },
-  { id: 'imprimante', nom: 'Imprimante', items: [
-    { id: 'imprimante', nom: 'Impression du ticket', desc: 'Ticket après chaque vente (imprimante Epson Wi-Fi, réglée sur chaque appareil : menu ⋮ › Imprimante), réimpression depuis l’Historique. Le ticket se règle dans Paramètres › Apparence du ticket.', off: true } ] }
-];
-if (SOIREE) FEATURES = FEATURES_SOIREE;
+/* v34 : plus d'écran Soirée (ses fonctionnalités sont celles de la Caisse) */
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
 var _featRaw = null, _featCfg = { f: {}, raccourciId: '' };
 function featCfg() {
@@ -276,11 +265,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); return { modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -515,7 +504,61 @@ try { themeApply(); } catch (e) {}
 var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee761ac944bb'; // 1234
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
-var APP_VERSION = 'v30'; // à monter en même temps que le cache de sw.js
+/* ---------- v32 : préventes (QR codes) — réglage générique partagé par la Caisse et l'Admin ----------
+   config.json › preventes : { type: 'auto' | 'tout' | 'lien' | 'regex', param, regex, format: 'libre' | 'hex32' | 'chiffres', prixEntree, max }
+   preventes.json (à côté du catalogue) : { format: 'caisse/preventes', version, majLe, billets: { code: { n, s, p } } } (n entrées, s date AAAA-MM-JJ, p payé) */
+function pvCfg(c) {
+  c = c || featCfg().preventes || {};
+  return { type: ['tout', 'lien', 'regex'].indexOf(c.type) >= 0 ? c.type : 'auto', param: String(c.param || 'q').trim() || 'q', regex: String(c.regex || ''),
+    format: ['hex32', 'chiffres'].indexOf(c.format) >= 0 ? c.format : 'libre', prixEntree: Math.max(0, +c.prixEntree || 0), max: Math.max(1, Math.min(99, Math.round(+c.max || 9))) };
+}
+function pvFormatOk(code, cfg) { if (!code) return false; if (cfg.format === 'hex32') return /^[0-9a-f]{32}$/i.test(code); if (cfg.format === 'chiffres') return /^\d{3,40}$/.test(code); return code.length <= 300; }
+function pvNorm(code, cfg) { code = String(code || '').trim(); return cfg.format === 'hex32' ? code.toLowerCase() : code; }
+/* Contenu lu dans un QR (ou tapé) → { code, ok } */
+function pvExtract(raw, cfg) {
+  cfg = cfg || pvCfg(); var txt = String(raw || '').trim(), code = null, u = null;
+  if (!txt) return null;
+  if (/^https?:\/\//i.test(txt)) { try { u = new URL(txt); } catch (e) { u = null; } }
+  if (cfg.type === 'tout') code = txt;
+  else if (cfg.type === 'regex') { try { var m = new RegExp(cfg.regex).exec(txt); code = m ? (m[1] || m[0]) : null; } catch (e) { code = null; } }
+  else if (cfg.type === 'lien') code = u ? u.searchParams.get(cfg.param) : (pvFormatOk(pvNorm(txt, cfg), cfg) ? txt : null);
+  else { /* auto : code seul, ou paramètre d'un lien (q, code, ticket…), ou dernier élément du chemin */
+    if (u) { ['q', 'code', 'ticket', 'billet', 'id', 'c', 't'].concat([cfg.param]).some(function (k) { var v = u.searchParams.get(k); if (v) { code = v; return true; } return false; });
+      if (!code) { var parts = u.pathname.split('/').filter(Boolean); code = parts.length ? decodeURIComponent(parts[parts.length - 1]) : null; } }
+    else code = txt;
+    if (code && cfg.format === 'hex32' && !pvFormatOk(code, cfg)) { var h = /[0-9a-f]{32}/i.exec(txt); if (h) code = h[0]; }
+  }
+  code = pvNorm(code, cfg);
+  return { code: code || txt, ok: !!code && pvFormatOk(code, cfg) };
+}
+/* Fichier de la billetterie (CSV ; , ou tabulation, avec ou sans en-tête, ou JSON) → { billets, n, sansEntete } */
+function pvParseList(txt, cfg) {
+  cfg = cfg || pvCfg(); txt = String(txt || '').replace(/^\uFEFF/, ''); var out = {};
+  function add(code, n, s, p) { var q = pvExtract(code, cfg); if (!q || !q.ok) return; var o = out[q.code] || { n: 0, s: '', p: true }; o.n = Math.max(o.n, n || 0); if (s) o.s = s; if (p === false) o.p = false; out[q.code] = o; }
+  try { var j = JSON.parse(txt); if (j && j.billets) { Object.keys(j.billets).forEach(function (k) { var b = j.billets[k] || {}; add(k, +b.n || 0, b.s || '', b.p !== false); }); return { billets: out, n: Object.keys(out).length }; } } catch (e) {}
+  var lines = txt.split(/\r?\n/).filter(function (l) { return l.trim(); }); if (!lines.length) return { billets: out, n: 0 };
+  var sep = [';', '\t', ','].sort(function (a, b) { return lines[0].split(b).length - lines[0].split(a).length; })[0];
+  function cells(l) { return l.split(sep).map(function (c) { return c.trim().replace(/^"|"$/g, '').trim(); }); }
+  var head = cells(lines[0]).map(function (x) { return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); });
+  function col(names) { for (var i = 0; i < head.length; i++) if (names.indexOf(head[i]) >= 0) return i; for (i = 0; i < head.length; i++) if (names.some(function (n) { return head[i].indexOf(n) >= 0; })) return i; return -1; }
+  var cC = col(['control', 'code', 'qr', 'qrcode', 'billet', 'ticket', 'barcode', 'code barre']), cN = col(['entrees', 'nb entrees', 'places', 'quantite', 'qte', 'qty', 'nombre']),
+    cP = col(['cout', 'prix', 'montant', 'price', 'amount', 'total']), cY = col(['paye', 'paid', 'statut', 'status', 'payment']), cR = col(['reference', 'evenement', 'event']), cD = col(['date', 'soiree', 'jour']);
+  if (cC < 0) { (txt.match(/[^\s;,"']{4,}/g) || []).forEach(function (t) { add(t, 0, '', true); }); return { billets: out, n: Object.keys(out).length, sansEntete: true }; }
+  lines.slice(1).forEach(function (l) {
+    var c = cells(l), g = function (i) { return i >= 0 ? (c[i] || '') : ''; };
+    var n = cN >= 0 ? parseInt(g(cN), 10) || 0 : 0, pr = parseFloat(g(cP).replace(',', '.'));
+    if (!n && cfg.prixEntree > 0 && pr > 0) n = Math.max(1, Math.round(pr / cfg.prixEntree));
+    var s = '', d = g(cD), ref = g(cR).replace(/\D/g, ''), m;
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d))) s = m[0];
+    else if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(d))) s = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    else if (ref.length >= 6 && /^\d{1,2}$/.test(d)) s = ref.slice(0, 4) + '-' + ref.slice(4, 6) + '-' + ('0' + d).slice(-2);
+    var y = g(cY), paye = cY < 0 ? true : !!y && !/^(null|non|no|0|false|en attente|pending)$/i.test(y);
+    add(g(cC), n, s, paye);
+  });
+  return { billets: out, n: Object.keys(out).length };
+}
+
+var APP_VERSION = 'v34'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -567,7 +610,78 @@ function visibleCats() {
 
 
 // Vérifie un catalogue et le prépare pour la caisse (filtre "actif", trie par "ordre").
+/* ================= v31 : paiement au bar en cases ou en jetons (dans la Caisse) =================
+   Catalogue : tickets = { mode: 'cases' | 'jetons', prixCase, casesParCarte, jetons: [{ id, libelle, prix, couleur }] } (absent ou autre = argent).
+   Catégorie « payée au bar » (barre: true) : articles à 0 € avec un prix en cases (cases: n) ou en jetons (jetons: { id: n }).
+   Catégorie automatique « Cartes » (carte, case) ou « Jetons » (un article par jeton), vendue en € comme les autres. */
+function barNorm(t) {
+  t = t && typeof t === 'object' ? t : {};
+  if (t.mode === 'cases') { var pc = Number(t.prixCase), cpc = Math.round(Number(t.casesParCarte)); if (pc > 0 && cpc > 0) return { mode: 'cases', prixCase: pc, casesParCarte: cpc, jetons: [] }; }
+  if (t.mode === 'jetons') {
+    var js = (Array.isArray(t.jetons) ? t.jetons : []).filter(function (j) { return j && j.actif !== false && j.id && j.libelle && Number(j.prix) > 0; })
+      .sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0); }).map(function (j) { return { id: String(j.id), libelle: String(j.libelle), prix: Number(j.prix), couleur: /^#[0-9a-f]{6}$/i.test(j.couleur || '') ? j.couleur : '#E0B262' }; });
+    if (js.length) return { mode: 'jetons', prixCase: 0, casesParCarte: 1, jetons: js };
+  }
+  return { mode: 'argent', prixCase: 0, casesParCarte: 1, jetons: [] };
+}
+function barProd(bar, p) { // prix d'un article payé au bar ; null si invalide
+  if (bar.mode === 'cases') { var n = Math.round(Number(p.cases)); return n > 0 ? { cases: n } : null; }
+  var m = {}; Object.keys(p.jetons || {}).forEach(function (k) { var q = Math.round(Number(p.jetons[k]) || 0); if (q > 0 && bar.jetons.some(function (j) { return j.id === k; })) m[k] = q; });
+  return Object.keys(m).length ? { jetons: m } : null;
+}
+function barAutoCat(bar) {
+  if (bar.mode === 'cases') return { id: '_bar', nom: 'Cartes', prefixe: false, auto: true, produits: [
+    { id: '_carte', libelle: 'Carte de ' + bar.casesParCarte + ' cases', prix: r2(bar.prixCase * bar.casesParCarte) }, { id: '_case', libelle: 'Case', prix: bar.prixCase }] };
+  if (bar.mode === 'jetons') return { id: '_bar', nom: 'Jetons', prefixe: false, auto: true, produits: bar.jetons.map(function (j) { return { id: '_j_' + j.id, libelle: 'Jeton ' + j.libelle, prix: j.prix, jeton: j.id }; }) };
+  return null;
+}
+function BAR() { return (CATALOGUE && CATALOGUE.bar) || { mode: 'argent', jetons: [] }; }
+function barJet(id) { return BAR().jetons.filter(function (j) { return j.id === id; })[0] || null; }
+function barMul(b, q) { if (!b) return null; if (b.cases != null) return { cases: b.cases * q }; var m = {}; Object.keys(b.jetons || {}).forEach(function (k) { m[k] = b.jetons[k] * q; }); return { jetons: m }; }
+function barAdd(a, b) { if (!b) return a; if (b.cases != null) return { cases: ((a && a.cases) || 0) + b.cases }; var m = Object.assign({}, (a && a.jetons) || {}); Object.keys(b.jetons || {}).forEach(function (k) { m[k] = (m[k] || 0) + b.jetons[k]; }); return { jetons: m }; }
+function barCount(b) { if (!b) return 0; if (b.cases != null) return b.cases; return Object.keys(b.jetons || {}).reduce(function (s, k) { return s + b.jetons[k]; }, 0); }
+function barIds(m) { var ids = BAR().jetons.map(function (j) { return j.id; }); return Object.keys(m || {}).filter(function (k) { return m[k] > 0; }).sort(function (a, b) { var x = ids.indexOf(a), y = ids.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }); }
+function barText(b) { if (!b) return ''; if (b.cases != null) return b.cases + ' case' + (b.cases > 1 ? 's' : ''); var ks = barIds(b.jetons); return ks.length ? ks.map(function (k) { var j = barJet(k); return b.jetons[k] + ' × ' + (j ? j.libelle : k); }).join(', ') : ''; }
+function barChips(b) {
+  if (!b) return ''; if (b.cases != null) return b.cases + ' case' + (b.cases > 1 ? 's' : '');
+  return barIds(b.jetons).map(function (k) { var j = barJet(k); return '<span class="jchip" style="--jc:' + (j ? j.couleur : '#888') + '"><i></i>' + b.jetons[k] + ' × ' + esc(j ? j.libelle : k) + '</span>'; }).join(' ');
+}
+function cartBar() { return S.cart.reduce(function (a, l) { return l.bar ? barAdd(a, barMul(l.bar, l.qty)) : a; }, null); }
+function barOnly() { return S.cart.length > 0 && S.cart.every(function (l) { return !!l.bar; }); }
+function vBarFoot() {
+  var b = cartBar(); if (!b || !barCount(b)) return '';
+  return '<div class="barfoot"><span>' + (b.cases != null ? 'À barrer' : 'Jetons à recevoir') + '</span><b>' + (b.cases != null ? barText(b) : barChips(b)) + '</b></div>';
+}
+/* Lignes et vente : prix au bar enregistré (cases / jetons, par pièce et au total) */
+function barLine(o, l) { if (!l.bar) return; if (l.bar.cases != null) { o.cases = l.bar.cases; o.totalCases = l.bar.cases * o.quantite; } else { o.jetons = l.bar.jetons; o.totalJetons = barMul(l.bar, o.quantite).jetons; } }
+function barSale(v) {
+  var bar = BAR(), vc = 0, vj = {};
+  (v.lignes || []).forEach(function (l) { if (l.produitId === '_carte') vc += l.quantite * bar.casesParCarte; else if (l.produitId === '_case') vc += l.quantite; else if (/^_j_/.test(l.produitId || '')) { var k = l.produitId.slice(3); vj[k] = (vj[k] || 0) + l.quantite; } });
+  if (vc) v.casesVendues = vc; if (Object.keys(vj).length) v.jetonsVendus = vj;
+  barSaleRecus(v);
+  var ids = Object.keys(vj).concat(Object.keys(v.totalJetons || {})); if (ids.length) { v.jetonsInfo = {}; ids.forEach(function (k) { var j = barJet(k); if (j) v.jetonsInfo[k] = { libelle: j.libelle, prix: j.prix, couleur: j.couleur }; }); }
+}
+function barSaleRecus(v) { var b = null; (v.lignes || []).forEach(function (l) { if (l.totalCases) b = barAdd(b, { cases: l.totalCases }); else if (l.totalJetons) b = barAdd(b, { jetons: l.totalJetons }); }); if (b && barCount(b)) { if (b.cases != null) v.totalCases = b.cases; else v.totalJetons = b.jetons; } }
+function barLineText(l) { return l.totalCases ? l.totalCases + ' case' + (l.totalCases > 1 ? 's' : '') : l.totalJetons ? barText({ jetons: l.totalJetons }) : ''; }
+/* Budget du client → cartes et cases, ou jetons (les plus grosses valeurs d'abord) */
+function barSplit(b) {
+  var bar = BAR(), out = [];
+  if (bar.mode === 'cases') { var n = Math.floor((b + 1e-9) / bar.prixCase), c = Math.floor(n / bar.casesParCarte), r = n % bar.casesParCarte; if (c) out.push(['_carte', c]); if (r) out.push(['_case', r]); }
+  else if (bar.mode === 'jetons') { var rest = b; bar.jetons.slice().sort(function (x, y) { return y.prix - x.prix; }).forEach(function (j) { var q = Math.floor((rest + 1e-9) / j.prix); if (q > 0) { out.push(['_j_' + j.id, q]); rest = r2(rest - q * j.prix); } }); }
+  return out;
+}
+function vBarBud() {
+  var v = parseFloat(String(S.budVal || '').replace(',', '.')) || 0, sp = v ? barSplit(v) : [], tot = 0, txt = sp.map(function (x) { var p = null; CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (q) { if (q.id === x[0]) p = q; }); }); tot += p ? p.prix * x[1] : 0; return x[1] + ' × ' + (p ? p.libelle : x[0]); }).join(', ');
+  return '<div class="overlay" data-a="close"><div class="modal" style="width:min(520px,96vw)"><h2>Budget du client</h2>' +
+    '<div class="sub">La caisse propose ' + (BAR().mode === 'cases' ? 'des cartes et des cases' : 'des jetons, les plus grosses valeurs d’abord') + ' pour ce montant ; on ajuste ensuite dans le panier.</div>' +
+    '<label class="f">Montant (€)<input type="text" inputmode="decimal" data-f="budVal" value="' + esc(S.budVal || '') + '" autocomplete="off"></label>' +
+    '<div class="quick" style="display:flex;gap:8px;flex-wrap:wrap">' + [10, 20, 30, 50, 100].map(function (b) { return '<button class="small" data-a="budQuick" data-v="' + b + '">' + b + ' €</button>'; }).join('') + '</div>' +
+    '<div class="sub" style="font-size:16px">' + (sp.length ? txt + ' = <strong>' + money(tot) + '</strong>' + (v - tot > 0.001 ? ' · reste ' + money(v - tot) : '') : '—') + '</div>' +
+    '<div class="actions"><button class="btn" data-a="close">Annuler</button><button class="btn btn-primary" data-a="budApply"' + (sp.length ? '' : ' disabled') + '>Ajouter au panier</button></div></div></div>';
+}
+
 function normalizeCatalogue(c) {
+  var bar = barNorm(c && c.tickets);
   if (!c || typeof c !== 'object') throw new Error('Le fichier ne contient pas un catalogue.');
   if (c.format && c.format !== 'agri-garden-caisse/catalogue') throw new Error('Ce fichier n’est pas un catalogue (format « ' + c.format + ' »).');
   if (!Array.isArray(c.pointsDeVente) || !Array.isArray(c.categories)) throw new Error('Il manque la liste des points de vente ou des catégories.');
@@ -580,18 +694,21 @@ function normalizeCatalogue(c) {
   });
   var cats = c.categories.filter(active).slice().sort(byOrder).map(function (k) {
     if (!k.id || !k.nom || !Array.isArray(k.produits)) throw new Error('Catégorie incomplète : ' + (k.nom || k.id || '?'));
+    var barre = bar.mode !== 'argent' && k.barre === true;
     var prods = k.produits.filter(active).slice().sort(byOrder).map(function (p) {
       if (!p.id || !p.libelle) throw new Error('Produit sans identifiant ou libellé dans « ' + k.nom + ' ».');
+      if (barre) { var bp = barProd(bar, p); if (!bp) throw new Error('Prix au bar (' + bar.mode + ') manquant pour « ' + p.libelle + ' ».'); if (ids[p.id]) throw new Error('Identifiant de produit en double : ' + p.id); ids[p.id] = true; return { id: String(p.id), libelle: String(p.libelle), prix: 0, bar: bp }; }
       if (typeof p.prix !== 'number' || p.prix < 0) throw new Error('Prix invalide pour « ' + p.libelle + ' ».');
       if (ids[p.id]) throw new Error('Identifiant de produit en double : ' + p.id);
       ids[p.id] = true;
-      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix };
+      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix, entree: k.entrees === true ? (p.compte === 'table' ? 'table' : 'personne') : null };
     });
-    return { id: String(k.id), nom: String(k.nom), prefixe: FEAT('prefixe') && k.prefixe !== false, produits: prods };
+    return { id: String(k.id), nom: String(k.nom), prefixe: FEAT('prefixe') && k.prefixe !== false, barre: barre, entrees: k.entrees === true, produits: prods };
   }).filter(function (k) { return k.produits.length; });
+  var ac = barAutoCat(bar); if (ac) cats.unshift(ac);
   if (!pdv.length) throw new Error('Aucun point de vente actif.');
   if (!FEAT('multiPdv')) pdv = pdv.slice(0, 1);
-  return { version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats };
+  return { version: Number(c.version) || 0, date: String(c.date || ''), exemple: !!c.exemple, pointsDeVente: pdv, categories: cats, bar: bar };
 }
 var CATALOGUE;
 try { CATALOGUE = normalizeCatalogue(JSON.parse(localStorage.getItem(CAT_KEY))); } catch (e) { CATALOGUE = null; }
@@ -657,7 +774,7 @@ function lineTotal(l) { return applyDisc(l.price * (l.qty - (l._free || 0)), l.d
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
 function total() { return applyDisc(up5(subtotal()), S.ticketDisc); }
 function payTotal() { return S.cmdPay ? S.cmdPay.reste : total(); }
-function today() { return isoDate(new Date()); }
+function today() { var d = new Date(); if (typeof FEAT === 'function' && FEAT('apresMinuit') && d.getHours() < 6) d.setDate(d.getDate() - 1); return isoDate(d); } // v33 : option « Journée jusqu’à 6 h du matin »
 function validSales(list) { return (list || []).filter(function (v) { return !v.annulation; }); }
 function salesOf(date) { return S.days[date || today()] || []; }
 function placeOf(date) {
@@ -1882,6 +1999,7 @@ function ticketXml(v, opts) {
       st('font="font_b"'); t('   Offert (valeur ' + tkMoney((Number(l.offre.prixNormal) || 0) * l.quantite) + ' EUR)'); st('font="font_a"');
       return;
     }
+    if (l.totalCases || l.totalJetons) { t(tkLine(l.quantite + ' x ' + l.libelle, barLineText(l))); return; }
     if (l.quantite === 1 && !l.remise) { t(tkLine(l.libelle, tkMoney(l.total))); return; }
     tkWrap(l.libelle).forEach(function (s) { t(s); });
     t(tkLine('   ' + l.quantite + ' x ' + tkMoney(l.prixUnitaire), tkMoney(brut)));
@@ -1894,6 +2012,8 @@ function ticketXml(v, opts) {
   }
   st('em="true" dw="true" dh="true"'); t(tkLine('TOTAL', tkMoney(v.total) + ' EUR', TK_W / 2)); st('em="false" dw="false" dh="false"');
   if (T.tauxTVA > 0) t(tkLine('dont TVA ' + String(r2(T.tauxTVA)).replace('.', ',') + ' %', tkMoney(v.total - v.total / (1 + T.tauxTVA / 100))));
+  if (v.totalCases) { st('em="true"'); t(tkLine('A BARRER', v.totalCases + ' case' + (v.totalCases > 1 ? 's' : ''))); st('em="false"'); }
+  if (v.totalJetons) { st('em="true"'); t('JETONS A RECEVOIR'); st('em="false"'); barIds(v.totalJetons).forEach(function (k) { var j = barJet(k); t(tkLine('  ' + (j ? j.libelle : k), String(v.totalJetons[k]))); }); }
   if (AF.nbArticles) t(nb + ' article' + (nb > 1 ? 's' : ''));
   t(SEP);
   if (v.commande) { t(tkLine('Déjà payé à la commande', tkMoney(v.commande.dejaPaye || 0))); t(tkLine('Encaissé maintenant', tkMoney(p.cash + p.bancontact))); }
@@ -2036,7 +2156,7 @@ var A = {
     CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) { c = k; it = p; } }); });
     var i = S.cart.findIndex(function (l) { return l.produitId === pid && l.price === it.prix; });
     if (i >= 0) S.cart[i].qty++;
-    else S.cart.push({ produitId: pid, categorie: c.nom, name: c.prefixe ? c.nom + ' ' + it.libelle : it.libelle, price: it.prix, qty: 1, disc: null });
+    else S.cart.push({ produitId: pid, categorie: c.nom, name: c.prefixe ? c.nom + ' ' + it.libelle : it.libelle, price: it.prix, qty: 1, disc: null, bar: it.bar || null, entree: it.entree || null });
   },
   /* Livraison ajoutée après coup : la ligne et le paiement s'ajoutent à la vente d'origine (même jour de vente) */
   validateAfter: function (t, pay, msg) {
@@ -2189,6 +2309,9 @@ var A = {
     S.ticketDisc = null; S.after = { id: id, date: o.date, heure: o.v.horodatage.slice(11, 16), kind: 'pay' };
     A.openPay();
   },
+  barBud: function () { S.modal = 'barbud'; S.budVal = ''; },
+  budQuick: function (v) { S.budVal = String(v); },
+  budApply: function () { var v = parseFloat(String(S.budVal || '').replace(',', '.')) || 0; barSplit(v).forEach(function (x) { for (var i = 0; i < x[1]; i++) A.add(x[0]); }); S.modal = null; toast('Ajouté au panier'); },
   openFree: function () { S.modal = 'free'; S.freeLabel = ''; S.freePrice = ''; },
   openFreeMenu: function () { S.menu = false; A.openFree(); },
   cmdTab: function (t) { S.cmdTab = t; },
@@ -2262,7 +2385,7 @@ var A = {
     S.modal = null;
   },
   removeDisc: function () { if (S.discTarget === 'ticket') S.ticketDisc = null; else S.cart[S.discTarget].disc = null; S.modal = null; },
-  close: function () { if (S.modal === 'pay' && S.payDrawer) { S.payDrawer = null; persist(); }
+  close: function () { if (S.modal === 'scan') { camStop(); S.scan = null; } if (S.modal === 'pay' && S.payDrawer) { S.payDrawer = null; persist(); }
     if (S.modal === 'fond') { S.fondLater[today()] = true; if (S.cxFrom === 'cx') { S.modal = 'cx'; S.cxFrom = null; return; } }
     if (S.modal === 'pay' && S.after) restoreCart();
     if (S.modal === 'pay') S.cmdPay = null;
@@ -2295,7 +2418,7 @@ var A = {
     S.modal = null;
     if (persist()) toast('Vente de ' + v.horodatage.slice(11, 16) + ' annulée' + (wasExported ? ' · pensez à re-télécharger ce jour' : ''));
   },
-  openPay: function () { S.modal = 'pay'; S.payMode = !S.after && !S.cmdPay && S.cartFac && S.cartFac.payee === false ? 'fac' : null; S.received = ''; S.mix = ''; S.payDrawer = null; },
+  openPay: function () { if (barOnly() && !S.after && !S.cmdPay) { S.payMode = 'barre'; A.validate(); return; } S.modal = 'pay'; S.payMode = !S.after && !S.cmdPay && S.cartFac && S.cartFac.payee === false ? 'fac' : null; S.received = ''; S.mix = ''; S.payDrawer = null; },
   /* Le mode de paiement peut être changé à tout moment avant de valider (le client change d'avis) */
   mode: function (m) { if (S.payMode !== 'fac') S.payMode = m; },
   /* Le tiroir s'ouvre quand le vendeur indique l'argent reçu (billet rapide ou montant exact), une seule fois par encaissement.
@@ -2310,7 +2433,8 @@ var A = {
     if (S.cmdPay) { if (S.cmdPay.reste > 0 && !S.payMode) return; A.validateCmd(); return; }
     if (!S.payMode) return;
     var t = total(), d = new Date(), p = findPlace(S.placeId), pay, msg = 'Vente enregistrée';
-    if (S.payMode === 'cash') { pay = { mode: 'cash', cash: r2(t), bancontact: 0 }; msg += ' · À rendre : ' + money(Math.max(0, num(S.received) - t)); }
+    if (S.payMode === 'barre') { pay = { mode: 'barre', cash: 0, bancontact: 0 }; msg = 'Commande enregistrée · ' + (cartBar() && cartBar().cases != null ? 'à barrer : ' : 'jetons à recevoir : ') + barText(cartBar()); }
+    else if (S.payMode === 'cash') { pay = { mode: 'cash', cash: r2(t), bancontact: 0 }; msg += ' · À rendre : ' + money(Math.max(0, num(S.received) - t)); }
     else if (S.payMode === 'bc') pay = { mode: 'bancontact', cash: 0, bancontact: r2(t) };
     else if (S.payMode === 'fac') { pay = { mode: 'a-facturer', cash: 0, bancontact: 0 }; msg = 'Vente à facturer enregistrée (non payée)'; }
     else { var c = num(S.mix); pay = { mode: 'mixte', cash: r2(c), bancontact: r2(t - c) }; }
@@ -2323,13 +2447,14 @@ var A = {
       pointDeVente: { id: p.id, nom: p.nom },
       lignes: (function () { var out = []; S.cart.forEach(function (l) {
         var free = l._free || 0, paid = l.qty - free, o = l._offre;
-        if (paid > 0) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: paid, remise: jsonDisc(l.disc), total: r2(lineTotal(l)) });
+        if (paid > 0) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: paid, remise: jsonDisc(l.disc), total: r2(lineTotal(l)) }); if (l.bar) barLine(out[out.length - 1], l); if (l.entree) out[out.length - 1].entree = l.entree;
         if (free > 0 && o) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: o.libelle || l.name + ' (offerte)', articleLibre: false, prixUnitaire: 0, quantite: free, remise: null, total: 0,
           offre: { id: o.id, libelle: o.libelle || '', prixNormal: r2(o.prixNormal != null && isFinite(Number(o.prixNormal)) ? Number(o.prixNormal) : l.price) } });
       }); return out; })(),
       sousTotal: r2(up5(subtotal())), remiseTicket: jsonDisc(S.ticketDisc), total: r2(t), paiement: pay
     });
     var sale = list[list.length - 1];
+    barSale(sale);
     if (S.cartLiv && cartHasDelivery()) sale.livraison = S.cartLiv;
     if (S.cartFac) sale.facture = Object.assign({}, S.cartFac, { horodatage: isoLocal(d) });
     if (S.after) { sale.venteLiee = S.after.id; msg = msg.replace('Vente enregistrée', 'Livraison enregistrée'); }
@@ -2578,9 +2703,10 @@ function vCaisse() {
     CATS.map(function (c) { var cc = themeCatStyle(c.id); return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '"' + (cc ? ' style="' + (c.id === cat.id ? 'background:' + cc + ';border-color:' + cc + ';color:' + thInk(cc) : 'border-color:' + cc) + '"' : '') + '>' + esc(themeCatEmoji(c.id)) + esc(c.nom) + '</button>'; }).join('') +
     vShortcut() + '</div><div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article dans le catalogue. Ajoutez-les dans l\u2019app Admin (Gestion d\u2019événement › Catalogue), ou utilisez « + Article libre ».' + '</div>') +
+    (cat.entrees && FEAT('preventes') ? '<button class="prod pvtile" data-a="scanQ"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">Scanner une prévente</span><span class="s">' + entreesToday() + ' entrée' + (entreesToday() > 1 ? 's' : '') + ' aujourd’hui · ' + pvToday() + ' en prévente</span></div><span class="p">QR</span></button>' : '') +
     (function () { var st = stockOfPlace(); return cat.produits.map(function (p) {
-      var ph = themePhoto(p.id), cc = themeCatStyle(cat.id); return '<button class="prod' + (ph ? ' ph' : '') + '" data-a="add" data-v="' + p.id + '"' + (cc ? ' style="border-top:5px solid ' + cc + '"' : '') + '>' + (ph ? '<img class="pph" src="' + ph + '" alt="">' : '') + '<div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div>' + vRest(st, p.id) + (function () { var o = offerFor(p.id); if (!o) return ''; var lf = offerLeft(o); return '<span class="ofrt' + (lf > 0 ? '' : ' fin') + '">' + (lf === Infinity ? 'offerte' : lf > 0 ? lf + ' à offrir' : 'offre terminée') + '</span>'; })() + '<span class="p">' + money(p.prix) + '</span></button>';
-    }).join(''); })() + '</div></div>';
+      var ph = themePhoto(p.id), cc = themeCatStyle(cat.id); return '<button class="prod' + (ph ? ' ph' : '') + '" data-a="add" data-v="' + p.id + '"' + (cc ? ' style="border-top:5px solid ' + cc + '"' : '') + '>' + (ph ? '<img class="pph" src="' + ph + '" alt="">' : '') + '<div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div>' + vRest(st, p.id) + (function () { var o = offerFor(p.id); if (!o) return ''; var lf = offerLeft(o); return '<span class="ofrt' + (lf > 0 ? '' : ' fin') + '">' + (lf === Infinity ? 'offerte' : lf > 0 ? lf + ' à offrir' : 'offre terminée') + '</span>'; })() + '<span class="p' + (p.bar ? ' jp' : '') + '">' + (p.bar ? barChips(p.bar) : money(p.prix)) + '</span></button>';
+    }).join(''); })() + (cat.auto ? '<button class="prod budtile" data-a="barBud"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">Budget du client…</span><span class="s">Montant en € → ' + (BAR().mode === 'cases' ? 'cartes et cases' : 'jetons') + '</span></div><span class="p">€</span></button>' : '') + '</div></div>';
 
   if (PHONE && S.cart.length && !S.cartOpen) {
     var nb = S.cart.reduce(function (a, l) { return a + l.qty; }, 0);
@@ -2590,17 +2716,17 @@ function vCaisse() {
   activeOffers().forEach(function (o) { html += '<div class="ofrbar' + (offerLeft(o) > 0 ? '' : ' fin') + '">' + esc(offerTxt(o)) + '<span>' + esc(o.libelle || '') + '</span></div>'; });
   if (!S.cart.length) html += '<div class="empty">Touchez un produit pour l\'ajouter</div>';
   S.cart.forEach(function (l, i) {
-    html += '<div class="line">' + (FEAT('remiseLigne') ? '<button class="info" data-a="lineDisc" data-v="' + i + '" aria-label="Remise sur cet article">' : '<div class="info">') + '<span class="n">' + esc(l.name) + '</span><span class="u">' + money(l.price) + ' / pièce</span>' +
+    html += '<div class="line">' + (FEAT('remiseLigne') ? '<button class="info" data-a="lineDisc" data-v="' + i + '" aria-label="Remise sur cet article">' : '<div class="info">') + '<span class="n">' + esc(l.name) + '</span><span class="u">' + (l.bar ? barText(l.bar) : money(l.price)) + ' / pièce</span>' +
       (l.disc ? '<span class="d">Remise ' + discText(l.disc) + '</span>' : '') + (FEAT('remiseLigne') ? '</button>' : '</div>') +
       '<div class="qty"><button data-a="dec" data-v="' + i + '" aria-label="Retirer un">−</button><span>' + l.qty + '</span><button data-a="inc" data-v="' + i + '" aria-label="Ajouter un"' + (isDeliveryId(l.produitId) ? ' disabled' : '') + '>+</button></div>' +
-      '<span class="t">' + money(lineTotal(l)) + '</span></div>' +
+      '<span class="t">' + (l.bar ? barText(barMul(l.bar, l.qty)) : money(lineTotal(l))) + '</span></div>' +
       (l._free ? '<div class="line ofl"><div class="info"><span class="n">' + esc(l._offre.libelle || 'Offert') + '</span><span class="u">' + l._free + ' offerte' + (l._free > 1 ? 's' : '') + ' · valeur ' + money((l._offre.prixNormal != null ? Number(l._offre.prixNormal) : l.price) * l._free) + '</span></div><span class="t">0,00 €</span></div>' : '');
   });
   html += '</div><div class="cart-f">' +
     '<div class="row" style="font-size:16px;color:var(--muted)"><span>Sous-total</span><span>' + money(up5(subtotal())) + '</span></div>' +
     '<div class="row"><div class="tacts">' + (FEAT('remiseTicket') ? '<button class="small" data-a="ticketDisc"' + (S.cart.length ? '' : ' disabled') + '>Remise ticket</button>' : '') + vDelivBtn() + vFacBtn() + '</div><span style="font-weight:700;color:var(--amber)">' + (S.ticketDisc ? discText(S.ticketDisc) : '') + '</span></div>' +
-    '<div class="row"><span style="font-size:22px;font-weight:800">TOTAL</span><span class="total">' + money(total()) + '</span></div>' +
-    '<button class="pay" data-a="openPay"' + (S.cart.length ? '' : ' disabled') + '>Encaisser</button></div></div></div>';
+    vBarFoot() + '<div class="row"><span style="font-size:22px;font-weight:800">TOTAL</span><span class="total">' + money(total()) + '</span></div>' +
+    '<button class="pay" data-a="openPay"' + (S.cart.length ? '' : ' disabled') + '>' + (barOnly() ? 'Valider la commande' : 'Encaisser') + '</button></div></div></div>';
   return html;
 }
 
@@ -2628,9 +2754,9 @@ function vHist() {
     (nAnn ? '<span class="sub">' + nAnn + ' vente' + (nAnn > 1 ? 's' : '') + ' annulée' + (nAnn > 1 ? 's' : '') + ', non comptée' + (nAnn > 1 ? 's' : '') + '</span>' : '') + '</div>';
   html += '<div class="table">';
   all.slice().reverse().forEach(function (v) {
-    var lines = v.lignes.map(function (l) { return l.quantite + ' × ' + esc(l.libelle) + (l.remise ? ' (' + discText(fromJsonDisc(l.remise)) + ')' : ''); });
+    var lines = v.lignes.map(function (l) { return l.quantite + ' × ' + esc(l.libelle) + (l.totalCases || l.totalJetons ? ' · ' + esc(barLineText(l)) : '') + (l.remise ? ' (' + discText(fromJsonDisc(l.remise)) + ')' : ''); });
     if (v.remiseTicket) lines.push('Remise ticket ' + discText(fromJsonDisc(v.remiseTicket)));
-    var p = v.paiement, pay = v.commande ? (p.cash + p.bancontact > 0 ? (p.mode === 'cash' ? 'Cash ' : p.mode === 'bancontact' ? 'Bancontact ' : 'Mixte ') + money(p.cash + p.bancontact) + '<br>' : '') + 'Payé à la commande ' + money(v.commande.dejaPaye || 0) : unpaid(v) ? '<span style="color:var(--red);font-weight:800">À facturer · non payé</span>' + (p.cash + p.bancontact > 0 ? '<br>déjà payé ' + money(p.cash + p.bancontact) : '') : p.mode === 'cash' ? 'Cash' : p.mode === 'bancontact' ? 'Bancontact' : 'Mixte · cash ' + money(p.cash) + ' + Bancontact ' + money(p.bancontact);
+    var p = v.paiement, pay = v.commande ? (p.cash + p.bancontact > 0 ? (p.mode === 'cash' ? 'Cash ' : p.mode === 'bancontact' ? 'Bancontact ' : 'Mixte ') + money(p.cash + p.bancontact) + '<br>' : '') + 'Payé à la commande ' + money(v.commande.dejaPaye || 0) : unpaid(v) ? '<span style="color:var(--red);font-weight:800">À facturer · non payé</span>' + (p.cash + p.bancontact > 0 ? '<br>déjà payé ' + money(p.cash + p.bancontact) : '') : p.mode === 'prevente' ? 'Prévente' + (v.prevente && v.prevente.forcee ? ' (acceptée malgré l’alerte)' : '') : p.mode === 'barre' ? 'Payé au bar' : p.mode === 'cash' ? 'Cash' : p.mode === 'bancontact' ? 'Bancontact' : 'Mixte · cash ' + money(p.cash) + ' + Bancontact ' + money(p.bancontact);
     var an = v.annulation;
     html += '<div class="sale' + (an ? ' cancelled' : '') + '"><span class="h">' + v.horodatage.slice(11, 16) + '</span><div class="l">' + lines.map(function (x) { return '<span>' + x + '</span>'; }).join('') +
       (v.venteLiee ? (function () { var o = findSale(v.venteLiee); return '<span class="link">Livraison de la vente n° ' + esc(saleNum(v.venteLiee)) + (o ? ' (' + (o.date !== day ? frDate(o.date).slice(0, 5) + ' ' : '') + o.v.horodatage.slice(11, 16) + ')' : '') + '</span>'; })() : '') +
@@ -3107,6 +3233,131 @@ setInterval(function () { if (document.visibilityState !== 'hidden') cfgCheck(fa
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cfgCheck(false); });
 setTimeout(function () { cfgCheck(false); }, 400);
 setTimeout(profilCheck, 0);
+/* ================= v32 : entrées et préventes (QR codes) dans la Caisse =================
+   Catégorie « Entrées » (entrees: true) : articles qui comptent des personnes ou des tables (compte).
+   Préventes (fonctionnalité « preventes ») : scan caméra ou saisie, format des QR réglé dans l'Admin (config.json › preventes),
+   liste des billets vendus publiée par l'Admin (preventes.json). Une prévente = une vente à 0 € (ligne « _prevente »). */
+var PV_KEY = STORE_KEY + '-preventes', PVL = null; // { version, majLe, billets }
+try { PVL = JSON.parse(localStorage.getItem(PV_KEY) || 'null'); if (!PVL || !PVL.billets) PVL = null; } catch (e) { PVL = null; }
+function pvLoad() {
+  if (!FEAT('preventes') || navigator.onLine === false) return;
+  fetch('preventes.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (r.status === 404) return { gone: true }; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      if (j.gone || !j.billets) { if (PVL) { PVL = null; try { localStorage.removeItem(PV_KEY); } catch (e) {} render(); } return; }
+      if (PVL && PVL.version === j.version) return;
+      PVL = { version: j.version, majLe: j.majLe || '', billets: j.billets }; try { localStorage.setItem(PV_KEY, JSON.stringify(PVL)); } catch (e) {}
+      render();
+    }).catch(function () {});
+}
+setTimeout(pvLoad, 1500); setInterval(function () { if (document.visibilityState !== 'hidden') pvLoad(); }, 5 * 60 * 1000);
+function pvLabel() {
+  var cfg = pvCfg();
+  if (!PVL) return 'Pas de liste des billets : seul le format du QR est contrôlé' + (cfg.format === 'libre' && cfg.type !== 'regex' ? ' (format libre : tout QR est accepté)' : '');
+  var n = Object.keys(PVL.billets).length, t = today(), nb = 0, ne = 0;
+  Object.keys(PVL.billets).forEach(function (k) { var b = PVL.billets[k]; if (b.s === t) { nb++; ne += b.n || 0; } });
+  return 'Liste des billets : ' + n + ' billet' + (n > 1 ? 's' : '') + (nb ? ' dont ' + nb + ' (' + ne + ' entrée' + (ne > 1 ? 's' : '') + ') pour aujourd’hui' : '') + (PVL.majLe ? ' · mise à jour le ' + frDate(PVL.majLe) : '');
+}
+/* entrées déjà validées aujourd'hui pour ce code (sur cet appareil) */
+function pvDeja(code) { var d = { n: 0, h: null }; validSales(S.days[today()] || []).forEach(function (v) { if (v.prevente && v.prevente.code === code) { d.n += (v.lignes[0] || {}).quantite || 1; if (!d.h || v.horodatage > d.h) d.h = v.horodatage; } }); return d; }
+function pvToday() { var n = 0; validSales(S.days[today()] || []).forEach(function (v) { (v.lignes || []).forEach(function (l) { if (l.produitId === '_prevente') n += l.quantite; }); }); return n; }
+function entreesToday() { var n = 0; validSales(S.days[today()] || []).forEach(function (v) { (v.lignes || []).forEach(function (l) { if (l.produitId === '_prevente' || l.entree === 'personne') n += l.quantite; }); }); return n; }
+/* Caméra (BarcodeDetector) : la vidéo est gardée hors de l'écran et replacée dans la fenêtre après chaque affichage */
+var CAM = { stream: null, det: null, timer: null, ignore: null, until: 0 }, VIDEO = document.createElement('video'), CAMHOLD = document.createElement('div');
+VIDEO.setAttribute('playsinline', ''); VIDEO.muted = true; VIDEO.autoplay = true; CAMHOLD.style.display = 'none'; CAMHOLD.appendChild(VIDEO); document.body.appendChild(CAMHOLD);
+function camAttach() { var slot = document.getElementById('camslot'); if (slot) { slot.appendChild(VIDEO); if (VIDEO.srcObject) VIDEO.play().catch(function () {}); } else if (VIDEO.parentNode !== CAMHOLD) CAMHOLD.appendChild(VIDEO); }
+function camStart() {
+  S.scan.cam = 'starting';
+  if (!('BarcodeDetector' in window)) { S.scan.cam = 'nodet'; render(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.scan.cam = 'denied'; render(); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (st) {
+    if (S.modal !== 'scan') { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+    CAM.stream = st; VIDEO.srcObject = st; VIDEO.play().catch(function () {});
+    try { CAM.det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { S.scan.cam = 'nodet'; render(); return; }
+    S.scan.cam = 'on'; render(); camLoop();
+  }).catch(function () { S.scan.cam = 'denied'; render(); });
+}
+function camLoop() {
+  clearTimeout(CAM.timer); if (!CAM.stream) return;
+  if (S.scan && S.scan.state === 'live' && VIDEO.readyState >= 2) CAM.det.detect(VIDEO).then(function (c) { if (c && c.length && S.scan && S.scan.state === 'live') pvRead(c[0].rawValue, false); }).catch(function () {}).then(function () { CAM.timer = setTimeout(camLoop, 180); });
+  else CAM.timer = setTimeout(camLoop, 180);
+}
+function camStop() { clearTimeout(CAM.timer); if (CAM.stream) CAM.stream.getTracks().forEach(function (t) { t.stop(); }); CAM.stream = null; VIDEO.srcObject = null; }
+var PV_AC = null;
+function pvBeep(ok) {
+  try { PV_AC = PV_AC || new (window.AudioContext || window.webkitAudioContext)(); var o = PV_AC.createOscillator(), g = PV_AC.createGain(); o.connect(g); g.connect(PV_AC.destination); o.frequency.value = ok ? 1320 : 220; o.type = ok ? 'sine' : 'square'; g.gain.value = .18; o.start(); o.stop(PV_AC.currentTime + (ok ? .15 : .5)); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 80 : [200, 100, 200]); } catch (e) {}
+}
+/* Lecture : format → liste (billet connu, date, payé) → nombre d'entrées */
+function pvRead(raw, manual) {
+  var q = pvExtract(raw); if (!q) return;
+  if (!manual && (q.code === CAM.ignore || raw === CAM.ignore) && Date.now() < CAM.until) return;
+  var s = S.scan; s.code = q.code; s.raw = String(raw).trim(); s.billet = null;
+  if (!q.ok) { s.state = 'format'; pvBeep(false); render(); return; }
+  var b = PVL && PVL.billets[q.code];
+  if (PVL && !b) { s.state = 'inconnu'; pvBeep(false); render(); return; }
+  s.billet = b || null;
+  var hier = isoDate(new Date(Date.now() - 86400000));
+  if (b && b.s && b.s !== today() && !(b.s === hier && new Date().getHours() < 7)) { s.state = 'date'; pvBeep(false); render(); return; } // soirée de la veille acceptée jusqu'à 7 h
+  if (b && b.p === false) { s.state = 'nonpaye'; pvBeep(false); render(); return; }
+  pvAsk(q.code, null);
+}
+function pvAsk(code, anomalie) {
+  var s = S.scan, b = PVL && PVL.billets[code], deja = pvDeja(code), mx = pvCfg().max;
+  s.state = 'count'; s.code = code; s.anomalie = anomalie; s.billet = b || null; s.deja = deja; S.scanCode = '';
+  s.max = Math.min(mx, b && b.n ? b.n : mx); s.n = b && b.n ? Math.min(s.max, Math.max(1, b.n - deja.n)) : 1;
+  CAM.ignore = code; CAM.until = Date.now() + 8000; pvBeep(true); render();
+}
+function pvRecord(code, anomalie, n) {
+  var p = findPlace(S.placeId); if (!p) { toast('Choisissez d’abord le point de vente'); return; }
+  var s = S.scan, cat = (CATALOGUE.categories.filter(function (k) { return k.entrees; })[0] || { nom: 'Entrées' }).nom, d = new Date();
+  n = Math.max(1, Math.min(s.max || pvCfg().max, Math.round(n || 1)));
+  var list = S.days[today()] || (S.days[today()] = []), b = PVL && PVL.billets[code];
+  var v = { id: p.id + '-' + today().replace(/-/g, '') + '-' + ('000' + (list.length + 1)).slice(-4), horodatage: isoLocal(d), pointDeVente: { id: p.id, nom: p.nom },
+    lignes: [{ produitId: '_prevente', categorie: cat, libelle: code === '_sansqr' ? 'Prévente sans QR' : 'Prévente QR', articleLibre: false, prixUnitaire: 0, quantite: n, remise: null, total: 0, entree: 'personne' }],
+    sousTotal: 0, remiseTicket: null, total: 0, paiement: { mode: 'prevente', cash: 0, bancontact: 0 },
+    prevente: { code: code, controle: PVL ? 'liste' : 'format' } };
+  if (anomalie) { v.prevente.forcee = true; v.prevente.anomalie = anomalie; }
+  if (b) v.prevente.billet = { entrees: b.n, date: b.s, paye: b.p };
+  list.push(v);
+  CAM.ignore = code; CAM.until = Date.now() + 8000;
+  if (!persist()) { S.scan = null; camStop(); S.modal = null; S.storageMsg = 'Prévente NON enregistrée dans l’appareil'; return; }
+  s.state = 'ok'; s.n = n; s.forcee = !!anomalie; s.controle = v.prevente.controle;
+}
+function vScanC() {
+  var s = S.scan || {}, msg = '', mx = s.max || pvCfg().max, M = { format: ['✗ QR non reconnu', 'Ce QR ne correspond pas au format des préventes (réglé dans l’Admin › Préventes).'], inconnu: ['✗ Billet inconnu', 'QR au bon format mais absent de la liste des billets vendus.'],
+    date: ['✗ Mauvaise date', 'Billet pour le ' + (s.billet && s.billet.s ? frDate(s.billet.s) : '?') + '.'], nonpaye: ['⚠ Paiement non confirmé', 'Billet enregistré mais pas marqué payé dans la liste.'] };
+  if (s.state === 'count') {
+    var qs = ''; for (var k = 1; k <= Math.min(6, mx); k++) qs += '<button class="btn' + (s.n === k ? ' btn-primary' : '') + '" data-a="scanSetN" data-v="' + k + '" style="flex:1;height:52px;font-size:20px;font-weight:800;min-width:0;padding:0">' + k + '</button>';
+    msg = '<div class="scanmsg ok"><big>' + (s.anomalie ? '⚠ Accepté malgré l’alerte' : '✓ Prévente valide') + '</big><code>' + esc(String(s.code).slice(0, 120)) + '</code>' +
+      (s.billet && s.billet.n ? '<span>Billet : ' + s.billet.n + ' entrée' + (s.billet.n > 1 ? 's' : '') + (s.billet.s ? ' · ' + frDate(s.billet.s).slice(0, 5) : '') + '</span>' : '') +
+      (s.deja && s.deja.n ? '<span class="pvwarn">Déjà validé aujourd’hui : ' + s.deja.n + ' entrée' + (s.deja.n > 1 ? 's' : '') + ' (à ' + s.deja.h.slice(11, 16) + ')</span>' : '') +
+      '<span>Nombre d’entrées (maximum ' + mx + ')</span><div style="display:flex;gap:6px;width:100%">' + qs + '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:center;gap:16px"><button class="btn" data-a="scanN" data-v="-1"' + (s.n > 1 ? '' : ' disabled') + '>−</button><b style="font-size:46px">' + s.n + '</b><button class="btn" data-a="scanN" data-v="1"' + (s.n < mx ? '' : ' disabled') + '>+</button></div></div>';
+  } else if (s.state === 'ok') msg = '<div class="scanmsg ok"><big>✓ ' + s.n + ' entrée' + (s.n > 1 ? 's' : '') + ' validée' + (s.n > 1 ? 's' : '') + '</big><code>' + esc(String(s.code).replace('_sansqr', 'sans QR')) + '</code><span>' + (s.forcee ? 'Entrée acceptée malgré l’alerte' : s.controle === 'liste' ? 'Billet trouvé dans la liste' : 'Format du QR correct') + '</span></div>';
+  else if (M[s.state]) msg = '<div class="scanmsg ko"><big>' + M[s.state][0] + '</big><code>' + esc(String(s.raw || s.code || '').slice(0, 120)) + '</code><span>' + M[s.state][1] + '</span></div>';
+  else if (s.cam === 'nodet') msg = '<div class="scanmsg info">La lecture des QR codes n’est pas disponible dans ce navigateur (utilisez Chrome), ou saisissez le code ci-dessous.</div>';
+  else if (s.cam === 'denied') msg = '<div class="scanmsg info">Caméra inaccessible : autorisez la caméra pour cette app, ou saisissez le code ci-dessous.</div>';
+  else if (s.cam === 'starting') msg = '<div class="scanmsg info">Démarrage de la caméra…</div>';
+  var acts = M[s.state] ? '<button class="btn" data-a="scanForce">Laisser entrer quand même</button><button class="btn btn-danger" data-a="scanNext">Refuser · suivant</button>'
+    : s.state === 'count' ? '<button class="btn" data-a="scanNext">Annuler</button><button class="btn btn-primary" data-a="scanOk">Valider ' + s.n + ' entrée' + (s.n > 1 ? 's' : '') + '</button>'
+    : s.state === 'ok' ? '<button class="btn btn-primary" data-a="scanNext">Scanner le suivant</button>' : '<button class="btn" data-a="scanSansQr">Prévente sans QR (justificatif)</button>';
+  return '<div class="overlay"><div class="modal pvmodal"><div class="row"><div><h2>Prévente</h2><div class="sub">' + pvToday() + ' entrée' + (pvToday() > 1 ? 's' : '') + ' en prévente aujourd’hui sur cet appareil</div></div><button class="btn" data-a="close">Fermer</button></div>' +
+    '<div class="scanbox"><div id="camslot"></div>' + (s.cam === 'on' && s.state === 'live' ? '<div class="scanframe"></div>' : '') + msg + '</div>' +
+    '<div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end">' + acts + '</div>' +
+    (s.state === 'count' || s.state === 'ok' ? '' : '<div style="display:flex;gap:10px;align-items:flex-end"><label style="flex:1;display:flex;flex-direction:column;gap:4px;font-weight:700">Ou saisir le code<input type="text" data-f="scanCode" value="' + esc(S.scanCode || '') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn" data-a="scanManual"' + ((S.scanCode || '').trim() ? '' : ' disabled') + '>Valider</button></div>') +
+    '<div class="sub">' + esc(pvLabel()) + '</div></div></div>';
+}
+Object.assign(A, {
+  scanQ: function () { if (!findPlace(S.placeId)) { toast('Choisissez d’abord le point de vente'); return; } S.modal = 'scan'; S.scan = { state: 'live', cam: null }; S.scanCode = ''; pvLoad(); camStart(); },
+  scanNext: function () { if (!S.scan) return; S.scan.state = 'live'; S.scan.code = null; S.scan.raw = null; S.scanCode = ''; },
+  scanManual: function () { var c = (S.scanCode || '').trim(); if (c && S.scan) pvRead(c, true); },
+  scanForce: function () { if (S.scan) pvAsk(S.scan.code, S.scan.state); },
+  scanSansQr: function () { if (!S.scan) return; S.scan.max = pvCfg().max; S.scan.billet = null; S.scan.deja = { n: 0 }; S.scan.state = 'count'; S.scan.code = '_sansqr'; S.scan.anomalie = 'sansqr'; S.scan.n = 1; },
+  scanN: function (d) { var s = S.scan; if (s) s.n = Math.max(1, Math.min(s.max || 9, s.n + (+d))); },
+  scanSetN: function (n) { if (S.scan) S.scan.n = +n; },
+  scanOk: function () { var s = S.scan; if (s && s.state === 'count') pvRecord(s.code, s.anomalie, s.n); }
+});
+
 function render() {
   if (S.screen === 'pos') applyOffers();
   if (S.tab === 'cmd' && !FEAT('commandesCaisse')) S.tab = 'caisse';
@@ -3114,6 +3365,8 @@ function render() {
   var keep = {}; app.querySelectorAll('[data-keep]').forEach(function (el) { keep[el.dataset.keep] = el.scrollTop; });
   var html = S.screen === 'home' ? vHome() : S.screen === 'setup' ? vSetup() : vPos();
   if (S.modal === 'free') html += vFree();
+  if (S.modal === 'barbud') html += vBarBud();
+  if (S.modal === 'scan') html += vScanC();
   else if (S.modal === 'liv') html += vLiv();
   else if (S.modal === 'fac') html += vFac();
   else if (S.modal === 'disc') html += vDisc();
@@ -3138,6 +3391,7 @@ function render() {
   if (S.toast) html += '<div class="toast">' + esc(S.toast) + '</div>';
   app.innerHTML = html;
   featPrune(app);
+  if (typeof camAttach === 'function') camAttach();
   app.querySelectorAll('[data-keep]').forEach(function (el) { if (keep[el.dataset.keep]) el.scrollTop = keep[el.dataset.keep]; });
   /* curseur remis où il était (les champs type email / number ne le permettent pas : on les évite, voir le champ e-mail de la facture) */
   if (f) { var el = app.querySelector('[data-f="' + f + '"]'); if (el) { el.focus(); try { var ps = pos == null ? el.value.length : pos; el.setSelectionRange(ps, ps); } catch (e) {} } }

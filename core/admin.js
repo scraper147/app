@@ -1,4 +1,4 @@
-/* caisse · admin · v30 — code commun à tous les amis */
+/* caisse · admin · v34 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -47,17 +47,19 @@ var CLIENT = window.CLIENT || { id: '_', donnees: 'github' };
 var KP = 'caisse:' + (CLIENT.chemin || CLIENT.id) + ':'; // chemin = dossier de l'app (« client/app » quand l'app est rangée sous un client)
 var RACINE = '../' + (CLIENT.racine || '../'); // depuis une page de l'app (caisse/, admin/, soiree/) vers la racine du site
 var APP_ID = window.APP_ID || (/\/admin\//.test(location.pathname) ? 'admin' : /\/soiree\//.test(location.pathname) ? 'soiree' : 'caisse');
-/* v30 : un seul type d'app. Le « mode de paiement au bar » (Admin › Catalogue, publié dans config.json : modeBar) choisit l'écran :
-   'argent' = Caisse (articles en €), 'cases' ou 'jetons' = Caisse Soirée (Entrées, Cases/Jetons, Boissons). Copie sur l'appareil : KP + 'modeBar'
-   (lue par core/start.js avant de charger le code). Sans réglage : ancienne app « soirée » → cases, sinon argent. */
-var MODE_KEY = KP + 'modeBar';
+/* v31 : un seul type d'app. L'écran est la Caisse ; seules les anciennes apps « soirée » gardent l'écran Soirée tant qu'elles
+   ne sont pas converties (config.json : ecran = 'caisse' | 'soiree' ; copie sur l'appareil : KP + 'ecran', lue par core/start.js).
+   Le mode de paiement au bar (argent, cases, jetons) est dans le catalogue ; config.json en garde une copie (modeBar). */
+var MODE_KEY = KP + 'modeBar', ECRAN_KEY = KP + 'ecran';
 function modeBar() { var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (e) {} return ['argent', 'cases', 'jetons'].indexOf(m) >= 0 ? m : (CLIENT.type === 'soiree' ? 'cases' : 'argent'); }
-function modeSet(m) {
-  if (['argent', 'cases', 'jetons'].indexOf(m) < 0) return;
-  var was = modeBar(); try { localStorage.setItem(MODE_KEY, m); } catch (e) {}
-  if ((was === 'argent') !== (m === 'argent') && (APP_ID !== 'admin' || window.ADMIN_MODE_RELOAD !== false)) setTimeout(function () { location.reload(); }, 50);
+function modeSet(m) { if (['argent', 'cases', 'jetons'].indexOf(m) >= 0) try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+function ecran() { var e = ''; try { e = localStorage.getItem(ECRAN_KEY) || ''; } catch (x) {} if (e === 'caisse' || e === 'soiree') return e; var m = ''; try { m = localStorage.getItem(MODE_KEY) || ''; } catch (x) {} return CLIENT.type === 'soiree' && m !== 'argent' ? 'soiree' : 'caisse'; }
+function ecranSet(e) {
+  if (e !== 'caisse' && e !== 'soiree') return;
+  var was = ecran(); try { localStorage.setItem(ECRAN_KEY, e); } catch (x) {}
 }
-var SOIREE = APP_ID === 'admin' ? modeBar() !== 'argent' : APP_ID === 'soiree'; // écran Soirée (cases ou jetons) / Admin de la soirée
+var SOIREE = false; // v34 : une seule caisse ; une ancienne app soirée est convertie à l'ouverture de son Admin
+function soireeAncienne() { return CLIENT.type === 'soiree' || ecran() === 'soiree'; }
 var DEPOT_CAISSE = 'depot/caisse', DEPOT_VENTES = 'depot/ventes'; // dépôts « virtuels » des apps → dossiers du dépôt privé du client (GH_MAP)
 /* ---------- Accès GitHub de l'ami : clé chiffrée (CLIENT.cle) → { token, depot }, gardé sur l'appareil après déverrouillage ---------- */
 var ACCES_KEY = CLIENT.client ? 'caisse:' + CLIENT.client + ':acces' : KP + 'acces'; // v24 : un seul déverrouillage par client et par appareil, pour toutes ses apps
@@ -161,7 +163,7 @@ if (document.body) setTimeout(caisseUnlockScreen, 0); else document.addEventList
   window.fetch = function (input, opts) {
     var url = String(input && input.url ? input.url : input);
     if (url.indexOf('https://api.github.com') === 0) return ghReal(url.slice(22), opts || {});
-    var mf = /^(?:\.\/)?(catalogue|config|theme|photos|offres)\.json(\?|$)/.exec(url);
+    var mf = /^(?:\.\/)?(catalogue|config|theme|photos|offres|preventes)\.json(\?|$)/.exec(url);
     if (mf) {
       var vr = mf[1] === 'catalogue' && APP_ID === 'soiree' ? 'depot/soiree' : DEPOT_CAISSE;
       return ghReal('/repos/' + vr + '/contents/' + mf[1] + '.json', { headers: { Accept: 'application/vnd.github.raw' } });
@@ -211,7 +213,8 @@ var FEATURES = [
   { id: 'caisse', nom: 'Caisse du jour', items: [
     { id: 'fond', nom: 'Fond de caisse', desc: 'Demandé à l’ouverture ; onglet Caisse de l’Admin.' },
     { id: 'mouvements', nom: 'Retraits et ajouts d’argent', desc: '', req: 'fond' },
-    { id: 'decompte', nom: 'Décompte final', desc: 'Au total ou en billets et pièces, avec l’écart.', req: 'fond' } ] },
+    { id: 'decompte', nom: 'Décompte final', desc: 'Au total ou en billets et pièces, avec l’écart.', req: 'fond' },
+    { id: 'apresMinuit', nom: 'Journée jusqu’à 6 h du matin', desc: 'Pour les soirées : les ventes entre minuit et 6 h comptent dans la journée de la veille (fichier des ventes, caisse du jour, bilan).', off: true } ] },
   { id: 'stock', nom: 'Stock', items: [
     { id: 'stock', nom: 'Stock par stand', desc: 'Livraisons, transferts et restant par stand (Admin).' },
     { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: '', req: 'stock' },
@@ -223,27 +226,13 @@ var FEATURES = [
   { id: 'suivi', nom: 'Suivi des ventes', items: [
     { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' },
     { id: 'historiqueAdmin', nom: 'Historique de vente (Admin)', desc: '' } ] },
+  { id: 'entrees', nom: 'Entrées et préventes', items: [
+    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] },
   { id: 'options', nom: 'Modules en option', items: [
     { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas.', off: true } ] }
 ];
 /* Fonctionnalités de la Caisse Soirée (app de type soirée) */
-var FEATURES_SOIREE = [
-  { id: 'parties', nom: 'Parties de la caisse', items: [
-    { id: 'entrees', nom: 'Entrées', desc: 'Entrées payantes et tables VIP.' },
-    { id: 'tickets', nom: 'Tickets', desc: 'Cartes à cases (vente à la case ou selon un budget).' },
-    { id: 'boissons', nom: 'Boissons', desc: 'Commandes payées en cases.' },
-    { id: 'preventes', nom: 'Scan des préventes', desc: 'Bouton « Scanner une prévente » dans les Entrées.', req: 'entrees' } ] },
-  { id: 'paiement', nom: 'Paiement', items: [
-    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
-    { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
-  { id: 'historique', nom: 'Historique et envoi', items: [
-    { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
-    { id: 'export', nom: 'Export de la soirée', desc: 'Fichier ou CSV depuis le menu.' },
-    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, envoi avec « Envoyer maintenant » ou par fichier.' } ] },
-  { id: 'imprimante', nom: 'Imprimante', items: [
-    { id: 'imprimante', nom: 'Impression du ticket', desc: 'Ticket après chaque vente (imprimante Epson Wi-Fi, réglée sur chaque appareil : menu ⋮ › Imprimante), réimpression depuis l’Historique. Le ticket se règle dans Paramètres › Apparence du ticket.', off: true } ] }
-];
-if (SOIREE) FEATURES = FEATURES_SOIREE;
+/* v34 : plus d'écran Soirée (ses fonctionnalités sont celles de la Caisse) */
 var FEAT_DEF = {}; FEATURES.forEach(function (g) { g.items.forEach(function (it) { FEAT_DEF[it.id] = it; }); });
 var _featRaw = null, _featCfg = { f: {}, raccourciId: '' };
 function featCfg() {
@@ -276,11 +265,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), raccourciId: c.raccourciId || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); return { modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -515,6 +504,60 @@ try { themeApply(); } catch (e) {}
 var REMISE_SHA_DEFAUT = '45edae630ded19020597081f0c2a8bce98de6ebf1f6f32422ec4ee761ac944bb'; // 1234
 function remiseCodeSha() { return featCfg().remiseCodeSha || REMISE_SHA_DEFAUT; }
 
+/* ---------- v32 : préventes (QR codes) — réglage générique partagé par la Caisse et l'Admin ----------
+   config.json › preventes : { type: 'auto' | 'tout' | 'lien' | 'regex', param, regex, format: 'libre' | 'hex32' | 'chiffres', prixEntree, max }
+   preventes.json (à côté du catalogue) : { format: 'caisse/preventes', version, majLe, billets: { code: { n, s, p } } } (n entrées, s date AAAA-MM-JJ, p payé) */
+function pvCfg(c) {
+  c = c || featCfg().preventes || {};
+  return { type: ['tout', 'lien', 'regex'].indexOf(c.type) >= 0 ? c.type : 'auto', param: String(c.param || 'q').trim() || 'q', regex: String(c.regex || ''),
+    format: ['hex32', 'chiffres'].indexOf(c.format) >= 0 ? c.format : 'libre', prixEntree: Math.max(0, +c.prixEntree || 0), max: Math.max(1, Math.min(99, Math.round(+c.max || 9))) };
+}
+function pvFormatOk(code, cfg) { if (!code) return false; if (cfg.format === 'hex32') return /^[0-9a-f]{32}$/i.test(code); if (cfg.format === 'chiffres') return /^\d{3,40}$/.test(code); return code.length <= 300; }
+function pvNorm(code, cfg) { code = String(code || '').trim(); return cfg.format === 'hex32' ? code.toLowerCase() : code; }
+/* Contenu lu dans un QR (ou tapé) → { code, ok } */
+function pvExtract(raw, cfg) {
+  cfg = cfg || pvCfg(); var txt = String(raw || '').trim(), code = null, u = null;
+  if (!txt) return null;
+  if (/^https?:\/\//i.test(txt)) { try { u = new URL(txt); } catch (e) { u = null; } }
+  if (cfg.type === 'tout') code = txt;
+  else if (cfg.type === 'regex') { try { var m = new RegExp(cfg.regex).exec(txt); code = m ? (m[1] || m[0]) : null; } catch (e) { code = null; } }
+  else if (cfg.type === 'lien') code = u ? u.searchParams.get(cfg.param) : (pvFormatOk(pvNorm(txt, cfg), cfg) ? txt : null);
+  else { /* auto : code seul, ou paramètre d'un lien (q, code, ticket…), ou dernier élément du chemin */
+    if (u) { ['q', 'code', 'ticket', 'billet', 'id', 'c', 't'].concat([cfg.param]).some(function (k) { var v = u.searchParams.get(k); if (v) { code = v; return true; } return false; });
+      if (!code) { var parts = u.pathname.split('/').filter(Boolean); code = parts.length ? decodeURIComponent(parts[parts.length - 1]) : null; } }
+    else code = txt;
+    if (code && cfg.format === 'hex32' && !pvFormatOk(code, cfg)) { var h = /[0-9a-f]{32}/i.exec(txt); if (h) code = h[0]; }
+  }
+  code = pvNorm(code, cfg);
+  return { code: code || txt, ok: !!code && pvFormatOk(code, cfg) };
+}
+/* Fichier de la billetterie (CSV ; , ou tabulation, avec ou sans en-tête, ou JSON) → { billets, n, sansEntete } */
+function pvParseList(txt, cfg) {
+  cfg = cfg || pvCfg(); txt = String(txt || '').replace(/^\uFEFF/, ''); var out = {};
+  function add(code, n, s, p) { var q = pvExtract(code, cfg); if (!q || !q.ok) return; var o = out[q.code] || { n: 0, s: '', p: true }; o.n = Math.max(o.n, n || 0); if (s) o.s = s; if (p === false) o.p = false; out[q.code] = o; }
+  try { var j = JSON.parse(txt); if (j && j.billets) { Object.keys(j.billets).forEach(function (k) { var b = j.billets[k] || {}; add(k, +b.n || 0, b.s || '', b.p !== false); }); return { billets: out, n: Object.keys(out).length }; } } catch (e) {}
+  var lines = txt.split(/\r?\n/).filter(function (l) { return l.trim(); }); if (!lines.length) return { billets: out, n: 0 };
+  var sep = [';', '\t', ','].sort(function (a, b) { return lines[0].split(b).length - lines[0].split(a).length; })[0];
+  function cells(l) { return l.split(sep).map(function (c) { return c.trim().replace(/^"|"$/g, '').trim(); }); }
+  var head = cells(lines[0]).map(function (x) { return x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); });
+  function col(names) { for (var i = 0; i < head.length; i++) if (names.indexOf(head[i]) >= 0) return i; for (i = 0; i < head.length; i++) if (names.some(function (n) { return head[i].indexOf(n) >= 0; })) return i; return -1; }
+  var cC = col(['control', 'code', 'qr', 'qrcode', 'billet', 'ticket', 'barcode', 'code barre']), cN = col(['entrees', 'nb entrees', 'places', 'quantite', 'qte', 'qty', 'nombre']),
+    cP = col(['cout', 'prix', 'montant', 'price', 'amount', 'total']), cY = col(['paye', 'paid', 'statut', 'status', 'payment']), cR = col(['reference', 'evenement', 'event']), cD = col(['date', 'soiree', 'jour']);
+  if (cC < 0) { (txt.match(/[^\s;,"']{4,}/g) || []).forEach(function (t) { add(t, 0, '', true); }); return { billets: out, n: Object.keys(out).length, sansEntete: true }; }
+  lines.slice(1).forEach(function (l) {
+    var c = cells(l), g = function (i) { return i >= 0 ? (c[i] || '') : ''; };
+    var n = cN >= 0 ? parseInt(g(cN), 10) || 0 : 0, pr = parseFloat(g(cP).replace(',', '.'));
+    if (!n && cfg.prixEntree > 0 && pr > 0) n = Math.max(1, Math.round(pr / cfg.prixEntree));
+    var s = '', d = g(cD), ref = g(cR).replace(/\D/g, ''), m;
+    if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d))) s = m[0];
+    else if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(d))) s = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    else if (ref.length >= 6 && /^\d{1,2}$/.test(d)) s = ref.slice(0, 4) + '-' + ref.slice(4, 6) + '-' + ('0' + d).slice(-2);
+    var y = g(cY), paye = cY < 0 ? true : !!y && !/^(null|non|no|0|false|en attente|pending)$/i.test(y);
+    add(g(cC), n, s, paye);
+  });
+  return { billets: out, n: Object.keys(out).length };
+}
+
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'jeton'); localStorage.setItem(KP + 'admin-gh-tokens', '["jeton"]'); } } catch (e) {}
 var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
 var THEME_KEY = KP + 'admin-theme';
@@ -588,7 +631,7 @@ function addFiles(list) {
     rd.onload = function () {
       var entry = { name: file.name, data: null, status: 'err', note: '' };
       try {
-        var d = JSON.parse(rd.result);
+        var d = soirConv(JSON.parse(rd.result), ctx);
         if (!okVentes(d)) entry.note = ERR_FORMAT;
         else if (bilAllowed(ctx).indexOf(caisseOf(d.format)) < 0) entry.note = bilWrongNote(caisseOf(d.format));
         else { entry.data = d; entry.status = 'ok'; entry.caisse = caisseOf(d.format); }
@@ -709,7 +752,7 @@ function renderBilanInner() {
   if (F.caisse === 'sapin') { var yrs = {}; activeFiles().forEach(function (f) { if (f.data.date) yrs[f.data.date.slice(0, 4)] = 1; }); Object.keys(yrs).forEach(fsEnsure); }
   var list = filtered(), S = stats(list);
   var CR = caisseRows();
-  app.innerHTML = vBand(S) + vFilters() + '<main>' + vGhPanel() + vAlerts() + vBars(S) + vHours(S) + vPaiements(S) + (F.caisse !== 'sapin' || FEAT('fond') ? vCaisse(CR) : '') + (F.caisse !== 'sapin' || FEAT('livraison') ? vLivraisons(S) : '') + (F.caisse !== 'sapin' || FEAT('tiroir') ? vTiroir(CR) : '') + vArticles(S) + vAdjust(S) + vFiles() + '</main>' + vToast();
+  app.innerHTML = vBand(S) + vFilters() + '<main>' + vGhPanel() + vAlerts() + vBars(S) + vHours(S) + vPaiements(S) + (F.caisse !== 'sapin' || FEAT('fond') ? vCaisse(CR) : '') + (F.caisse !== 'sapin' || FEAT('livraison') ? vLivraisons(S) : '') + (F.caisse !== 'sapin' || FEAT('tiroir') ? vTiroir(CR) : '') + vEntreesBilan(list) + vArticles(S) + vBarBilan(list) + vAdjust(S) + vFiles() + '</main>' + vToast();
   bindDrop();
 }
 function vToast() { return toastMsg ? '<div class="toast" role="status">' + esc(toastMsg) + '</div>' : ''; }
@@ -1289,11 +1332,12 @@ SUB.parametres = 'apparence';
 SUBS.chloro = [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderStock(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }];
 var SUBS_PAR_ALL = SUBS.parametres.slice();
 (function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('stock') + 1; SUBS.sapin.splice(i, 0, { id: 'stockevt', nom: 'Comptage du stock', render: function () { renderStock(); } }); })();
+(function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('bilan'); SUBS.sapin.splice(i < 0 ? SUBS.sapin.length : i, 0, { id: 'preventes', nom: 'Préventes', render: function () { renderPreventes(); } }); })();
 var SUBS_SAPIN_ALL = SUBS.sapin.slice(), MODULES_ALL = MODULES.slice();
 /* Menus selon Admin › Paramètres › Fonctionnalités */
 function featApply() {
   try { document.documentElement.setAttribute('data-theme', themeGet().mode === 'sombre' ? 'dark' : 'light'); } catch (e) {}
-  var want = { catalogue: 1, offres: FEAT('offres'), stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin') };
+  var want = { catalogue: 1, offres: FEAT('offres'), stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin'), preventes: FEAT('preventes') };
   SUBS.sapin = SUBS_SAPIN_ALL.filter(function (x) { return want[x.id]; });
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
@@ -3449,7 +3493,8 @@ function finalizeCat(d, version) {
     Object.keys(c).forEach(function (k) { if (!(k in o) && k !== 'categories' && k !== 'pointsDeVente') o[k] = c[k]; });
     return o;
   }
-  c.categories.forEach(function (k, i) { k.ordre = i + 1; k.produits.forEach(function (p, j) { p.ordre = j + 1; p.prix = Math.round(p.prix * 100) / 100; }); });
+  c.categories.forEach(function (k, i) { k.ordre = i + 1; k.produits.forEach(function (p, j) { p.ordre = j + 1; p.prix = caBarre(c, k) ? 0 : Math.round(p.prix * 100) / 100; if (p.jetons) p.jetons = jtCleanA(p.jetons); if (p.cases != null && !(p.cases > 0)) delete p.cases; }); });
+  if (c.tickets) c.tickets = soTicketsOut(c.tickets);
   var out = { format: c.format, formatVersion: c.formatVersion || 1, version: c.version, date: c.date };
   Object.keys(c).forEach(function (k) { if (!(k in out)) out[k] = c[k]; });
   return out;
@@ -3524,6 +3569,7 @@ function catErrors(d) {
   if (!d.pointsDeVente.some(function (p) { return p.actif; })) e.push('Aucun point de vente visible : les caisses ne pourraient pas être configurées.');
   d.pointsDeVente.forEach(function (p, i) { if (!String(p.nom || '').trim()) e.push('Point de vente n° ' + (i + 1) + ' : le nom est vide.'); });
   if (!d.categories.length) e.push('Le catalogue n’a aucune catégorie.');
+  e = e.concat(caBarSetErrors(d));
   d.categories.forEach(function (k, i) {
     var kn = String(k.nom || '').trim() || 'catégorie n° ' + (i + 1);
     if (!String(k.nom || '').trim()) e.push('Catégorie n° ' + (i + 1) + ' : le nom est vide.');
@@ -3531,7 +3577,8 @@ function catErrors(d) {
     k.produits.forEach(function (p, j) {
       var pn = String(p.libelle || '').trim();
       if (!pn) e.push(kn + ', article n° ' + (j + 1) + ' : le libellé est vide.');
-      if (typeof p.prix !== 'number' || isNaN(p.prix) || p.prix < 0) e.push(kn + ', ' + (pn || 'article n° ' + (j + 1)) + ' : le prix n’est pas un montant valide.');
+      if (caBarre(d, k)) { var be = caBarErr(d, p); if (be) e.push(kn + ', ' + (pn || 'article n° ' + (j + 1)) + ' : ' + be); }
+      else if (typeof p.prix !== 'number' || isNaN(p.prix) || p.prix < 0) e.push(kn + ', ' + (pn || 'article n° ' + (j + 1)) + ' : le prix n’est pas un montant valide.');
       if (seenP[p.id]) e.push('Identifiant d’article en double : ' + p.id + ' (' + (pn || '?') + ').'); seenP[p.id] = 1;
     });
   });
@@ -3592,7 +3639,7 @@ function renderCatalogue() {
     (unlocked ? '<button class="pick" id="pubBtn" data-c="askPublish"' + (canPub ? '' : ' disabled') + '>Publier la version ' + nextVersion() + '</button>'
       : '<button class="pick" data-a="go" data-v="parametres">Déverrouiller la publication</button>') + '</div></div></div>';
   if (!CAT.data) { el.innerHTML = band + '<main><section><p class="empty">Chargement du catalogue…</p></section></main>' + vToast(); return; }
-  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vPdv()) + CAT.data.categories.map(vCategory).join('') +
+  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vBarSettings(CAT.data) + vPdv()) + CAT.data.categories.map(vCategory).join('') +
     '<div class="addcat"><button class="btn" data-c="catAdd">+ Ajouter une catégorie</button>' + (dirty() ? '<button class="btn" data-c="askRevert">Annuler toutes les modifications</button>' : '') + '</div>' +
     (CAT.confirm && CAT.confirm.type === 'revert' ? '<div class="alerts"><div class="alert confirm">Revenir au catalogue ' + (CAT.base ? 'en ligne (version ' + CAT.base.version + ')' : 'd’exemple') + ' et perdre les modifications ? <span class="cbtns"><button class="btn danger" data-c="revert">Tout annuler</button><button class="btn" data-c="cancel">Garder mes modifications</button></span></div></div>' : '') +
     '</main>' + vToast();
@@ -3644,10 +3691,10 @@ function vPdv() {
 }
 function vCategory(k, ci) {
   var n = CAT.data.categories.length, conf = CAT.confirm && CAT.confirm.type === 'catDel' && CAT.confirm.ci === ci;
-  var so = isSoiree(CAT.data), pc = prixCase(CAT.data), jm = so && soJM(CAT.data);
+  var so = isSoiree(CAT.data), kb = !so && caBarre(CAT.data, k), pc = prixCase(CAT.data), jm = (so || kb) && soJM(CAT.data);
   var rows = k.produits.map(function (p, pi) {
-    return '<tr class="' + (p.actif ? '' : 'off') + '"><td><input type="text" id="lib-' + esc(p.id) + '" aria-label="Libellé" data-cf="p.libelle" data-ci="' + ci + '" data-pi="' + pi + '" value="' + esc(p.libelle) + '"></td>' +
-      (so ? '<td><select aria-label="Format" data-cf="p.format" data-ci="' + ci + '" data-pi="' + pi + '"><option value="verre"' + (p.format !== 'bouteille' ? ' selected' : '') + '>Verre</option><option value="bouteille"' + (p.format === 'bouteille' ? ' selected' : '') + '>Bouteille</option></select></td>' +
+    return '<tr class="' + (p.actif ? '' : 'off') + '"><td><input type="text" id="lib-' + esc(p.id) + '" aria-label="Libellé" data-cf="p.libelle" data-ci="' + ci + '" data-pi="' + pi + '" value="' + esc(p.libelle) + '">' + (!so && k.entrees === true ? '<select class="featsel" aria-label="Compte" data-cf="p.compte" data-ci="' + ci + '" data-pi="' + pi + '"><option value="personne"' + (p.compte !== 'table' ? ' selected' : '') + '>Compte 1 personne</option><option value="table"' + (p.compte === 'table' ? ' selected' : '') + '>Compte 1 table</option></select>' : '') + '</td>' +
+      (so || kb ? (so ? '<td><select aria-label="Format" data-cf="p.format" data-ci="' + ci + '" data-pi="' + pi + '"><option value="verre"' + (p.format !== 'bouteille' ? ' selected' : '') + '>Verre</option><option value="bouteille"' + (p.format === 'bouteille' ? ' selected' : '') + '>Bouteille</option></select></td>' : '') +
         (jm ? soJetCells(p, ci, pi) : '<td class="r"><input type="text" inputmode="numeric" class="price num" id="cases-' + esc(p.id) + '" aria-label="Nombre de cases" data-cf="p.cases" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.cases) ? '' : p.cases) + '"></td>' +
         '<td class="r num faint" id="eq-' + esc(p.id) + '">' + (pc && p.cases > 0 ? money(p.cases * pc) : '—') + '</td>')
       : '<td class="r"><input type="text" inputmode="decimal" class="price num" id="prix-' + esc(p.id) + '" aria-label="Prix en euros" data-cf="p.prix" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.prix) ? '' : String(p.prix).replace('.', ',')) + '"></td>') +
@@ -3656,10 +3703,12 @@ function vCategory(k, ci) {
   }).join('');
   return '<section class="catsec' + (k.actif ? '' : ' off') + '"><div class="cathead"><input type="text" class="cname" id="cat-' + esc(k.id) + '" aria-label="Nom de la catégorie" data-cf="c.nom" data-ci="' + ci + '" value="' + esc(k.nom) + '">' +
     '<div class="ctools"><label class="tog"><input type="checkbox" data-cf="c.actif" data-ci="' + ci + '"' + (k.actif ? ' checked' : '') + '>Visible</label>' +
+    (!so && caMode(CAT.data) !== 'argent' ? '<label class="tog" title="Articles payés au bar en ' + caMode(CAT.data) + ' (pas en €)"><input type="checkbox" data-cf="c.barre" data-ci="' + ci + '"' + (k.barre === true ? ' checked' : '') + '>Payée au bar</label>' : '') +
+    (so ? '' : '<label class="tog" title="Articles qui comptent des entrées (personnes ou tables) ; avec les préventes : bouton « Scanner une prévente »"><input type="checkbox" data-cf="c.entrees" data-ci="' + ci + '"' + (k.entrees === true ? ' checked' : '') + '>Entrées</label>') +
     (so ? '' : '<label class="tog" title="Afficher le nom de la catégorie devant l’article dans le panier et les ventes"><input type="checkbox" data-cf="c.prefixe" data-ci="' + ci + '"' + (k.prefixe !== false ? ' checked' : '') + '>Nom devant l’article</label>') +
     '<span class="ord"><button data-c="cUp" data-ci="' + ci + '" aria-label="Monter la catégorie"' + (ci ? '' : ' disabled') + '>↑</button><button data-c="cDown" data-ci="' + ci + '" aria-label="Descendre la catégorie"' + (ci < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="askCatDel" data-ci="' + ci + '">Supprimer</button></span></div></div>' +
     (conf ? '<div class="alert confirm">Supprimer « ' + esc(k.nom) + ' » et ses ' + k.produits.length + ' article(s) ? <span class="cbtns"><button class="btn danger" data-c="catDel" data-ci="' + ci + '">Supprimer</button><button class="btn" data-c="cancel">Annuler</button></span></div>' : '') +
-    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so ? '<th>Format</th>' + (jm ? soJetHead() : '<th class="r">Cases</th><th class="r">Soit</th>') : '<th class="r">Prix (€)</th>') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? (jm ? 5 + soJets(CAT.data).length : 6) : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
+    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so || kb ? (so ? '<th>Format</th>' : '') + (jm ? soJetHead() : '<th class="r">Cases</th><th class="r">Soit</th>') : '<th class="r">Prix (€)</th>') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? (jm ? 5 + soJets(CAT.data).length : 6) : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
     '<button class="btn" data-c="pAdd" data-ci="' + ci + '">+ Ajouter ' + (so ? 'une boisson' : 'un article') + '</button></section>';
 }
 /* Après une saisie : on met à jour seulement l'état, les alertes et le bouton Publier (le focus reste dans le champ) */
@@ -3760,6 +3809,7 @@ function soJetCells(p, ci, pi) {
 }
 function soTicketsOut(t) {
   var o = { prixCase: Math.round(+t.prixCase * 100) / 100, casesParCarte: Math.round(+t.casesParCarte) };
+  if (t.mode === 'cases') o.mode = 'cases';
   if (t.mode === 'jetons') { o.mode = 'jetons'; o.jetons = (t.jetons || []).map(function (j, i) { return { id: j.id, libelle: String(j.libelle || '').trim(), prix: Math.round(+j.prix * 100) / 100, couleur: j.couleur || JET_COLORS[i % JET_COLORS.length], ordre: i + 1, actif: j.actif !== false }; }); }
   else if (Array.isArray(t.jetons) && t.jetons.length) o.jetons = t.jetons; // gardés si l'on revient aux jetons
   return o;
@@ -3778,6 +3828,9 @@ function soJetErrors(d) {
 function soJetInput(f, el, d) {
   var i = +el.getAttribute('data-i'), val = el.type === 'checkbox' ? el.checked : el.value, L = soJets(d, true);
   if (f === 'so.mode') { d.tickets.mode = val === 'jetons' ? 'jetons' : 'cases'; if (d.tickets.mode === 'jetons' && !L.length) d.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }]; saveDraft(); render(); return true; }
+  if (f === 'c.entrees') { d.categories[+el.getAttribute('data-ci')].entrees = !!val; saveDraft(); render(); return true; }
+  if (f === 'p.compte') { d.categories[+el.getAttribute('data-ci')].produits[+el.getAttribute('data-pi')].compte = val === 'table' ? 'table' : 'personne'; return true; }
+  if (f === 'c.barre') { d.categories[+el.getAttribute('data-ci')].barre = !!val; saveDraft(); render(); return true; }
   if (f === 'j.libelle') { L[i].libelle = val; return true; }
   if (f === 'j.prix') { L[i].prix = parsePrice(val); soJetEqRefresh(d); return true; }
   if (f === 'j.couleur') { L[i].couleur = val; return true; }
@@ -3805,29 +3858,252 @@ function vSoirJetons(R) {
     '<tr class="tot"><td>Total</td><td class="r num">' + R.jt.nv + '</td><td class="r num">' + money(R.jt.recette) + '</td><td class="r num">' + R.jt.nr + '</td><td class="r num">' + (R.jt.nv - R.jt.nr) + '</td></tr></tbody></table></div></section>';
 }
 
-/* ================= v30 : mode de paiement au bar (un seul type d'app) ================= */
-var MODES_BAR = [['argent', 'Argent', 'Articles en € : Caisse avec points de vente, stock, commandes, ticket…'], ['cases', 'Cases', 'Caisse Soirée : cartes à cases vendues aux Tickets, boissons payées en cases'], ['jetons', 'Jetons', 'Caisse Soirée : jetons de plusieurs valeurs, boissons payées en jetons']];
-function vModeBar() {
-  var m = modeBar();
-  if (SOIREE && CAT.data && isSoiree(CAT.data) && m !== 'argent' && (m === 'jetons') !== soJM(CAT.data)) { // catalogue aligné sur le mode choisi
-    CAT.data.tickets.mode = m === 'jetons' ? 'jetons' : 'cases';
-    if (m === 'jetons' && !soJets(CAT.data, true).length) CAT.data.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }];
-    saveDraft();
-  }
-  return '<section><h3>Mode de paiement au bar</h3><p class="lead">Choisit l’écran de l’app sur toutes les tablettes. Argent : la Caisse (articles en €). Cases ou Jetons : la Caisse Soirée (Entrées, Tickets ou Jetons, Boissons).</p>' +
-    '<div class="apmode" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + MODES_BAR.map(function (x) { return '<button class="apmod' + (m === x[0] ? ' on' : '') + '" data-c="modeBar" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
-    (MODEBAR_ASK ? '<div class="alert confirm">Passer en mode « ' + MODES_BAR.filter(function (x) { return x[0] === MODEBAR_ASK; })[0][1] + ' » ? L’app change d’écran sur toutes les tablettes (à leur prochaine relecture des réglages) et le catalogue ' + (MODEBAR_ASK === 'argent' ? 'de la Caisse' : 'de la Caisse Soirée') + ' sera utilisé. Les ventes déjà enregistrées ne changent pas. <span class="cbtns"><button class="btn" data-c="modeBarGo" data-v="' + MODEBAR_ASK + '">Oui, changer</button><button class="btn" data-c="modeBarNo">Annuler</button></span></div>' : '') + '</section>';
-}
+/* ================= v30/v31 : mode de paiement au bar (un seul type d'app) ================= */
+var MODES_BAR = [['argent', 'Argent', 'Tout se paie en € (articles, boissons…)'], ['cases', 'Cases', 'Boissons payées au bar en cases ; cartes à cases vendues en €'], ['jetons', 'Jetons', 'Boissons payées au bar en jetons ; jetons de plusieurs valeurs vendus en €']];
 var MODEBAR_ASK = null;
+function vModeBar() {
+  var soi = SOIREE && CAT.data && isSoiree(CAT.data), m = soi ? (soJM(CAT.data) ? 'jetons' : 'cases') : caMode(CAT.data);
+  return '<section><h3>Mode de paiement au bar</h3><p class="lead">' + (soi ? 'Cette app utilise encore l’ancien écran Soirée. Choisir « Argent » la passe sur l’écran Caisse (la conversion des catalogues de soirée viendra ensuite).' : 'Argent : tout se paie en €. Cases ou Jetons : les catégories cochées « Payée au bar » se paient en cases ou en jetons, et la caisse vend les cartes ou les jetons en €.') + ' À publier avec le catalogue.</p>' +
+    '<div class="apmode" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + MODES_BAR.map(function (x) { return '<button class="apmod' + (m === x[0] ? ' on' : '') + '" data-c="modeBar" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>' +
+    (MODEBAR_ASK ? '<div class="alert confirm">Passer cette app sur l’écran Caisse (mode Argent) ? Les tablettes changent d’écran à leur prochaine relecture des réglages ; le catalogue de la Caisse sera utilisé. Les ventes déjà enregistrées ne changent pas. <span class="cbtns"><button class="btn" data-c="modeBarGo" data-v="argent">Oui, changer</button><button class="btn" data-c="modeBarNo">Annuler</button></span></div>' : '') + '</section>';
+}
 function modeBarClick(c, v) {
   if (c === 'modeBarNo') { MODEBAR_ASK = null; render(); return; }
-  var cur = modeBar(); if (v === cur) { MODEBAR_ASK = null; render(); return; }
-  var kind = (cur === 'argent') !== (v === 'argent');
-  if (c === 'modeBar' && kind) { MODEBAR_ASK = v; render(); return; }
-  var cf = featCfg(); cf.modeBar = v; cf.pending = true; cf.err = null; featSave(cf);
-  window.ADMIN_MODE_RELOAD = false; modeSet(v); MODEBAR_ASK = null;
-  if (kind) { location.hash = v === 'argent' ? '#sapin/catalogue' : '#chloro/catalogue'; location.reload(); return; } // config publiée au rechargement (réglage en attente)
-  featChanged(cf); render();
+  var soi = SOIREE && CAT.data && isSoiree(CAT.data), cf = featCfg();
+  if (soi && v === 'argent') {
+    if (c === 'modeBar') { MODEBAR_ASK = 'argent'; render(); return; }
+    cf.ecran = 'caisse'; cf.modeBar = 'argent'; cf.pending = true; cf.err = null; featSave(cf);
+    window.ADMIN_MODE_RELOAD = false; modeSet('argent'); ecranSet('caisse'); location.hash = '#sapin/catalogue'; location.reload(); return; // réglage publié au rechargement
+  }
+  MODEBAR_ASK = null;
+  if (soi) { CAT.data.tickets.mode = v === 'jetons' ? 'jetons' : 'cases'; if (v === 'jetons' && !soJets(CAT.data, true).length) CAT.data.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }]; }
+  else caModeSet(CAT.data, v);
+  saveDraft(); modeSet(v); cf.modeBar = v; featChanged(cf); render();
+}
+
+/* ================= v31 : catalogue de la Caisse avec paiement au bar en cases ou en jetons ================= */
+function caMode(d) { var m = d && d.tickets && d.tickets.mode; return m === 'cases' || m === 'jetons' ? m : 'argent'; }
+function caBarre(d, k) { return !isSoiree(d) && caMode(d) !== 'argent' && k && k.barre === true; }
+function caBarErr(d, p) {
+  if (caMode(d) === 'cases') return Math.round(p.cases) === p.cases && p.cases >= 1 ? '' : 'le nombre de cases doit être un entier (1 ou plus).';
+  var m = jtCleanA(p.jetons); return soJets(d).some(function (j) { return m[j.id] > 0; }) ? '' : 'indiquez le prix en jetons (au moins un jeton visible).';
+}
+function caBarSetErrors(d) {
+  var m = caMode(d), e = [];
+  if (m === 'cases') { var t = d.tickets; if (!(+t.prixCase > 0)) e.push('Cartes : le prix d’une case doit être un montant supérieur à 0.'); if (!(Math.round(+t.casesParCarte) === +t.casesParCarte && +t.casesParCarte > 0)) e.push('Cartes : le nombre de cases par carte doit être un entier supérieur à 0.'); }
+  if (m === 'jetons') { var seen = {}; if (!soJets(d).length) e.push('Jetons : ajoutez au moins un jeton visible.'); soJets(d, true).forEach(function (j, i) { var n = String(j.libelle || '').trim(); if (!n) e.push('Jeton n° ' + (i + 1) + ' : le nom est vide.'); if (!(+j.prix > 0)) e.push('Jeton « ' + (n || 'n° ' + (i + 1)) + ' » : la valeur doit être un montant supérieur à 0.'); if (seen[j.id]) e.push('Identifiant de jeton en double : ' + j.id + '.'); seen[j.id] = 1; }); }
+  if (m !== 'argent' && !d.categories.some(function (k) { return k.barre === true && k.actif !== false; })) e.push('Paiement au bar en ' + m + ' : cochez « Payée au bar » sur au moins une catégorie (ex. Boissons).');
+  return e;
+}
+function vBarSettings(d) {
+  var m = caMode(d), t = d.tickets || {}, pc = prixCase(d);
+  if (m === 'argent') return '';
+  return '<section><h3>' + (m === 'cases' ? 'Cartes à cases' : 'Paiement en jetons') + '</h3><p class="lead">Les catégories cochées « Payée au bar » se paient en ' + (m === 'cases' ? 'cases barrées' : 'jetons') + '. La caisse ajoute une catégorie « ' + (m === 'cases' ? 'Cartes' : 'Jetons') + ' » pour les vendre en €, avec une aide « Budget du client ».</p>' +
+    (m === 'cases' ? '<div class="sogrid"><label class="fl" for="soPc">Prix d’une case (€)<input type="text" inputmode="decimal" class="num" id="soPc" data-cf="so.prixCase" value="' + String(t.prixCase == null ? '' : t.prixCase).replace('.', ',') + '"></label>' +
+      '<label class="fl" for="soCc">Cases par carte<input type="text" inputmode="numeric" class="num" id="soCc" data-cf="so.casesParCarte" value="' + esc(t.casesParCarte == null ? '' : t.casesParCarte) + '"></label></div>' +
+      '<p class="hint" id="soCarte">Une carte vaut ' + (pc && +t.casesParCarte ? money(pc * t.casesParCarte) : '—') + '.</p>' : vJetonsEd(d)) + '</section>';
+}
+function caModeSet(d, v) { /* Caisse : le mode est dans le catalogue (à publier) */
+  d.tickets = d.tickets || {};
+  if (v === 'argent') { delete d.tickets.mode; return; }
+  d.tickets.mode = v;
+  if (v === 'cases') { if (!(+d.tickets.prixCase > 0)) d.tickets.prixCase = 3; if (!(+d.tickets.casesParCarte > 0)) d.tickets.casesParCarte = 18; }
+  if (v === 'jetons' && !soJets(d, true).length) d.tickets.jetons = [{ id: 'jeton-1', libelle: 'Jeton', prix: 2, couleur: JET_COLORS[0], actif: true }];
+  if (!d.categories.some(function (k) { return k.barre === true; })) d.categories.forEach(function (k) { if (/boisson|bar|bi[eè]re|soft|vin|cocktail/i.test(k.nom || '')) k.barre = true; });
+}
+/* Bilan de la Caisse : cartes et cases, ou jetons (vendus en € / reçus au bar) */
+function vBarBilan(list) {
+  var cv = 0, cb = 0, jv = {}, jr = {}, info = {};
+  list.forEach(function (s) { var v = s.v; if (v.annulation) return;
+    cv += +v.casesVendues || 0; cb += +v.totalCases || 0;
+    Object.keys(v.jetonsVendus || {}).forEach(function (k) { jv[k] = (jv[k] || 0) + (+v.jetonsVendus[k] || 0); });
+    Object.keys(v.totalJetons || {}).forEach(function (k) { jr[k] = (jr[k] || 0) + (+v.totalJetons[k] || 0); });
+    Object.keys(v.jetonsInfo || {}).forEach(function (k) { info[k] = v.jetonsInfo[k]; });
+    (v.lignes || []).forEach(function (l) { if (/^_j_/.test(l.produitId || '')) info[l.produitId.slice(3)] = { libelle: String(l.libelle || '').replace(/^Jeton /, ''), prix: +l.prixUnitaire || 0 }; }); });
+  var ids = Object.keys(jv).concat(Object.keys(jr)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+  if (!cv && !cb && !ids.length) return '';
+  if (!ids.length) return '<section><h3>Cartes à cases</h3><p class="lead">Cases vendues en € (cartes et cases) et cases barrées au bar. L’écart correspond aux cases encore sur les cartes (ou à des fichiers manquants s’il est négatif).</p><div class="kpis">' +
+    '<div class="kpi"><span>Cases vendues</span><b>' + cv + '</b></div><div class="kpi"><span>Cases barrées</span><b>' + cb + '</b></div><div class="kpi' + (cv - cb < 0 ? ' warn' : '') + '"><span>Non barrées</span><b>' + (cv - cb) + '</b></div></div></section>';
+  var nv = 0, nr = 0, rows = ids.map(function (k) { var j = info[k] || { libelle: k, prix: 0 }, a = jv[k] || 0, b = jr[k] || 0; nv += a; nr += b; return '<tr><td>' + esc(j.libelle) + ' <span class="faint">(' + money(j.prix) + ')</span></td><td class="r num">' + a + '</td><td class="r num">' + money(a * j.prix) + '</td><td class="r num">' + b + '</td><td class="r num">' + (a - b) + '</td></tr>'; }).join('');
+  return '<section><h3>Jetons</h3><p class="lead">Jetons vendus en € et reçus au bar. L’écart correspond aux jetons encore en poche (ou à des fichiers manquants s’il est négatif).</p><div class="scroll"><table><thead><tr><th>Jeton</th><th class="r">Vendus</th><th class="r">Montant</th><th class="r">Reçus au bar</th><th class="r">Écart</th></tr></thead><tbody>' + rows +
+    '<tr class="tot"><td>Total</td><td class="r num">' + nv + '</td><td></td><td class="r num">' + nr + '</td><td class="r num">' + (nv - nr) + '</td></tr></tbody></table></div></section>';
+}
+
+/* ================= v32 : préventes (QR codes) et entrées — Admin ================= */
+function frDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : (iso || ""); }
+var PV = { loaded: false, pub: null, sha: null, msg: null, imp: null, add: false, busy: false, test: '' };
+function pvUrl() { return '/repos/' + DEPOT_CAISSE + '/contents/preventes.json'; }
+function pvPubLoad() {
+  PV.loaded = 'loading';
+  ghFetch(pvUrl(), {}, getToken()).then(function (j) {
+    PV.sha = j.sha;
+    if (j.content) return JSON.parse(b64utf8(j.content));
+    return fetch('https://api.github.com' + pvUrl(), { headers: { Accept: 'application/vnd.github.raw' }, cache: 'no-store' }).then(function (r) { return r.json(); }); // fichier de plus de 1 Mo
+  }).then(function (d) { PV.pub = d && d.billets ? d : null; PV.loaded = true; render(); },
+    function (e) { PV.loaded = true; if (e && e.status === 404) { PV.pub = null; PV.sha = null; } else PV.msg = { err: true, t: 'Lecture de la liste impossible (' + (e && e.status || 'réseau') + ').' }; render(); });
+}
+function pvDraft() { return pvCfg(featCfg().preventes || {}); }
+function pvSetCfg(k, v, soft) {
+  var c = featCfg(); c.preventes = Object.assign({}, pvDraft(), c.preventes || {}); c.preventes[k] = v;
+  if (soft) { c.pending = true; c.err = null; featSave(c); clearTimeout(FEAT_PUB.timer); FEAT_PUB.timer = setTimeout(featPublish, 1200); pvTestRefresh(); }
+  else featChanged(c);
+}
+function pvTestHtml() {
+  var t = PV.test; if (!t.trim()) return '<span class="faint">Collez ou tapez le contenu d’un QR de prévente pour vérifier le réglage.</span>';
+  var q = pvExtract(t, pvDraft()), b = q && q.ok && PV.pub ? PV.pub.billets[q.code] : null;
+  return q && q.ok ? '<span class="okt">Code lu : <span class="mono">' + esc(q.code) + '</span></span>' + (PV.pub ? (b ? ' · billet trouvé (' + (b.n || 1) + ' entrée' + ((b.n || 1) > 1 ? 's' : '') + (b.s ? ', ' + frDate(b.s) : '') + (b.p === false ? ', non payé' : '') + ')' : ' · <span class="warnt">absent de la liste</span>') : '')
+    : '<span class="warnt">QR non reconnu avec ce réglage</span>' + (q ? ' (lu : <span class="mono">' + esc(String(q.code).slice(0, 80)) + '</span>)' : '');
+}
+function pvTestRefresh() { var el = document.getElementById('pvTest'); if (el) el.innerHTML = pvTestHtml(); }
+function pvStats(b) {
+  var ks = Object.keys(b || {}), byD = {}, ne = 0, np = 0;
+  ks.forEach(function (k) { var x = b[k]; ne += x.n || 1; if (x.p === false) np++; var d = x.s || ''; byD[d] = (byD[d] || 0) + 1; });
+  return { n: ks.length, ne: ne, np: np, dates: Object.keys(byD).sort().map(function (d) { return (d ? frDate(d) : 'sans date') + ' : ' + byD[d]; }) };
+}
+function renderPreventes() {
+  if (!PV.loaded && getToken()) pvPubLoad();
+  var c = pvDraft(), st = PV.pub ? pvStats(PV.pub.billets) : null, im = PV.imp ? pvStats(PV.imp.billets) : null;
+  function radio(v, t, inp, desc) { return '<label class="tog" style="align-items:flex-start"><input type="radio" name="pvtype" data-pv="type" value="' + v + '"' + (c.type === v ? ' checked' : '') + ' style="margin-top:4px"><span style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0"><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + t + '</b>' + (inp || '') + '</span><small class="faint">' + desc + '</small></span></label>'; }
+  document.getElementById('mod').innerHTML = '<div style="height:18px"></div><main>' +
+    (PV.msg ? '<div class="alert' + (PV.msg.err ? ' err' : '') + '">' + esc(PV.msg.t) + '</div>' : '') +
+    '<section><h3>Format des QR codes</h3><p class="lead">Comment la caisse lit un QR de prévente. Réglage publié dans <span class="mono">config.json</span> : toutes les caisses le reçoivent. ' + featPubStatus() + '</p>' +
+      '<div style="display:flex;flex-direction:column;gap:8px">' +
+      radio('auto', 'Automatique', '', 'Code seul, ou lien de billetterie (paramètre q, code, ticket… ou fin du lien)') +
+      radio('tout', 'Tout le contenu du QR', '', 'Le texte entier du QR est le code du billet') +
+      radio('lien', 'Paramètre d’un lien', '<input type="text" data-pv="param" value="' + esc(c.param) + '" style="width:110px" aria-label="Nom du paramètre">', 'Ex. https://billetterie…/?q=CODE → paramètre « q »') +
+      radio('regex', 'Expression avancée', '<input type="text" data-pv="regex" value="' + esc(c.regex) + '" style="width:min(420px,100%)" class="mono" aria-label="Expression régulière">', 'Expression régulière ; le 1er groupe entre parenthèses est le code') + '</div>' +
+      '<div class="aprow" style="margin-top:12px"><div><label class="fl">Format du code</label><select data-pv="format"><option value="libre"' + (c.format === 'libre' ? ' selected' : '') + '>Libre</option><option value="hex32"' + (c.format === 'hex32' ? ' selected' : '') + '>32 caractères (0-9, a-f)</option><option value="chiffres"' + (c.format === 'chiffres' ? ' selected' : '') + '>Chiffres seulement</option></select></div>' +
+      '<div><label class="fl">Entrées maximum par QR</label><input type="text" inputmode="numeric" data-pv="max" value="' + c.max + '"></div>' +
+      '<div><label class="fl">Prix d’une entrée en prévente (€)</label><input type="text" inputmode="decimal" data-pv="prixEntree" value="' + (c.prixEntree ? String(c.prixEntree).replace('.', ',') : '') + '" placeholder="facultatif"></div></div>' +
+      '<p class="hint">Le prix d’une entrée sert à compter les entrées d’un billet quand la liste de la billetterie ne donne que le prix payé.</p>' +
+      '<label class="fl">Tester un QR</label><input type="text" data-pv="test" value="' + esc(PV.test) + '" placeholder="Contenu d’un QR de prévente" autocomplete="off"><p class="hint" id="pvTest">' + pvTestHtml() + '</p></section>' +
+    '<section><h3>Liste des billets vendus</h3><p class="lead">Facultative. Avec une liste, un QR absent de la liste est signalé « billet inconnu », la date et le paiement sont contrôlés et le nombre d’entrées du billet est proposé. Publiée dans <span class="mono">preventes.json</span>, à côté du catalogue ; les caisses la relisent toutes les 5 minutes.</p>' +
+      '<p class="hint">' + (!getToken() ? 'Déverrouillez d’abord l’accès (Paramètres › Sécurité).' : PV.loaded !== true ? 'Lecture de la liste…' : st ? '<span class="okt">Liste publiée : ' + st.n + ' billet' + (st.n > 1 ? 's' : '') + ' (' + st.ne + ' entrée' + (st.ne > 1 ? 's' : '') + ')' + (st.np ? ', ' + st.np + ' non payé' + (st.np > 1 ? 's' : '') : '') + (PV.pub.majLe ? ' · ' + frDate(PV.pub.majLe) : '') + '</span><br>' + esc(st.dates.slice(0, 8).join(' · ')) : 'Aucune liste publiée : seul le format du QR est contrôlé.') + '</p>' +
+      '<div class="cbtns"><label class="btn">Importer l’export de la billetterie<input type="file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" data-pvfile hidden></label>' + (st ? (PV.askDel ? '<button class="btn danger" data-pvc="delGo">Oui, retirer la liste</button><button class="btn" data-pvc="delNo">Annuler</button>' : '<button class="btn danger" data-pvc="del">Retirer la liste</button>') : '') + '</div>' +
+      '<p class="hint">CSV (séparateur ; , ou tabulation) avec une colonne du code (control, code, qr, billet, ticket…), et si possible le nombre d’entrées (ou le prix), la date et le paiement ; ou un simple fichier de codes. Le code de chaque ligne passe par le réglage ci-dessus.</p>' +
+      (PV.imp ? '<div class="alert"><b>' + esc(PV.imp.nom) + '</b> : ' + im.n + ' billet' + (im.n > 1 ? 's' : '') + ' reconnu' + (im.n > 1 ? 's' : '') + ' (' + im.ne + ' entrée' + (im.ne > 1 ? 's' : '') + ')' + (im.np ? ', ' + im.np + ' non payé' + (im.np > 1 ? 's' : '') : '') + (PV.imp.sansEntete ? ' · pas d’en-tête : seuls les codes sont repris' : '') + '<br>' + esc(im.dates.slice(0, 8).join(' · ')) +
+        (st ? '<br><label class="tog"><input type="checkbox" data-pv="add"' + (PV.add ? ' checked' : '') + '> Ajouter aux ' + st.n + ' billets déjà publiés (sinon la liste est remplacée)</label>' : '') +
+        '<div class="cbtns" style="margin-top:8px"><button class="btn" data-pvc="pub"' + (PV.busy || !im.n ? ' disabled' : '') + '>' + (PV.busy ? 'Publication…' : 'Publier la liste') + '</button><button class="btn" data-pvc="cancel">Annuler</button></div></div>' : '') +
+    '</section></main>' + vToast();
+}
+function pvPublish(billets) {
+  PV.busy = true; render();
+  var file = { format: 'caisse/preventes', formatVersion: 1, version: ((PV.pub && +PV.pub.version) || 0) + 1, majLe: todayIso(), billets: billets };
+  var body = { message: 'Liste des préventes v' + file.version + ' (Admin)', content: utf8b64(JSON.stringify(file)) }; if (PV.sha) body.sha = PV.sha;
+  return ghFetch(pvUrl(), { method: 'PUT', body: JSON.stringify(body) }, getToken()).then(function (r) { PV.sha = r.content && r.content.sha; PV.pub = file; PV.imp = null; PV.busy = false; PV.msg = null; toast('Liste publiée : ' + Object.keys(billets).length + ' billets'); render(); },
+    function (e) { PV.busy = false; PV.msg = { err: true, t: e && e.status === 409 ? 'La liste a changé entre-temps : rechargez la page.' : 'Publication impossible (' + (e && e.status || 'réseau') + ').' }; render(); });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-pvc]'); if (!b || b.disabled) return; var a = b.getAttribute('data-pvc');
+  if (a === 'cancel') { PV.imp = null; render(); }
+  else if (a === 'pub' && PV.imp) pvPublish(PV.add && PV.pub ? Object.assign({}, PV.pub.billets, PV.imp.billets) : PV.imp.billets);
+  else if (a === 'del') { PV.askDel = true; render(); }
+  else if (a === 'delNo') { PV.askDel = false; render(); }
+  else if (a === 'delGo') { PV.askDel = false; ghFetch(pvUrl(), { method: 'DELETE', body: JSON.stringify({ message: 'Liste des préventes retirée (Admin)', sha: PV.sha }) }, getToken()).then(function () { PV.pub = null; PV.sha = null; toast('Liste retirée'); render(); }, function (er) { PV.msg = { err: true, t: 'Retrait impossible (' + (er && er.status || 'réseau') + ').' }; render(); }); }
+});
+document.addEventListener('input', function (e) {
+  var k = e.target.getAttribute && e.target.getAttribute('data-pv'); if (!k) return;
+  if (k === 'test') { PV.test = e.target.value; pvTestRefresh(); return; }
+  if (k === 'add') { PV.add = e.target.checked; return; }
+  if (k === 'type' || k === 'format') { pvSetCfg(k, e.target.value); return; }
+  pvSetCfg(k, k === 'max' ? (parseInt(e.target.value, 10) || 9) : k === 'prixEntree' ? (parseFloat(String(e.target.value).replace(',', '.')) || 0) : e.target.value, true);
+});
+document.addEventListener('change', function (e) {
+  if (!e.target.hasAttribute || !e.target.hasAttribute('data-pvfile') || !e.target.files[0]) return;
+  var f = e.target.files[0], rd = new FileReader();
+  rd.onload = function () { var r = pvParseList(rd.result, pvDraft()); PV.imp = { nom: f.name, billets: r.billets, sansEntete: !!r.sansEntete }; PV.msg = r.n ? null : { err: true, t: 'Aucun code de billet reconnu dans ce fichier avec le réglage actuel du format.' }; if (!r.n) PV.imp = null; render(); };
+  rd.readAsText(f); e.target.value = '';
+});
+/* Bilan de la Caisse : entrées et préventes */
+function vEntreesBilan(list) {
+  var R = { pay: 0, inv: 0, tab: 0, pv: 0, force: 0, sans: 0, m: 0 }, any = false;
+  list.forEach(function (s) { var v = s.v; if (v.annulation) return;
+    if (v.prevente) { if (v.prevente.forcee) R.force++; if (v.prevente.code === '_sansqr') R.sans++; }
+    (v.lignes || []).forEach(function (l) { var q = +l.quantite || 0;
+      if (l.produitId === '_prevente') { R.pv += q; any = true; }
+      else if (l.entree === 'table') { R.tab += q; any = true; R.m += +l.total || 0; }
+      else if (l.entree === 'personne') { any = true; if (+l.prixUnitaire > 0) { R.pay += q; R.m += +l.total || 0; } else R.inv += q; } }); });
+  if (!any) return '';
+  function kpi(l, v, sm) { return '<div class="kpi"><span>' + l + '</span><b>' + v + '</b>' + (sm ? '<small>' + sm + '</small>' : '') + '</div>'; }
+  return '<section><h3>Entrées</h3><p class="lead">Articles des catégories « Entrées » et préventes scannées.</p><div class="kpis">' +
+    kpi('Entrées totales', R.pay + R.inv + R.pv, 'payantes + invités + préventes') + kpi('Payantes', R.pay, money(R.m)) + kpi('Invités', R.inv, 'entrées à 0 €') +
+    kpi('Préventes', R.pv, (R.force ? R.force + ' acceptée' + (R.force > 1 ? 's' : '') + ' malgré une alerte' : 'aucune alerte acceptée') + (R.sans ? ', ' + R.sans + ' sans QR' : '')) + (R.tab ? kpi('Tables', R.tab, '') : '') + '</div></section>';
+}
+
+/* ================= v34 : conversion des anciennes apps soirée vers la Caisse ================= */
+/* Catalogue de soirée (chlorophylle-caisse/catalogue) → catalogue de la Caisse (entrées, cartes ou jetons, boissons payées au bar) */
+function soirToCaisse(sc, old) {
+  var t = sc.tickets || {}, jm = t.mode === 'jetons';
+  var ents = (sc.entrees || []).filter(function (e) { return e && e.id !== 'prevente-qr'; });
+  var used = {}; function uidp(id) { var x = String(id || 'p'), k = x, i = 2; while (used[k]) k = x + '-' + (i++); used[k] = 1; return k; }
+  var cats = [{ id: 'entrees', nom: 'Entrées', ordre: 1, actif: true, entrees: true, prefixe: false,
+    produits: ents.map(function (e, i) { return { id: uidp(e.id), libelle: e.libelle, prix: +e.prix || 0, compte: e.compte === 'table' || (!e.compte && /vip|table/i.test(String(e.id) + ' ' + e.libelle)) ? 'table' : 'personne', ordre: i + 1, actif: e.actif !== false }; }) }]
+    .concat((sc.boissons || []).map(function (k, i) {
+      return { id: 'b-' + k.id, nom: k.nom, ordre: i + 2, actif: k.actif !== false, barre: true, prefixe: false,
+        produits: (k.produits || []).map(function (p, j) { var o = { id: uidp(p.id), libelle: p.libelle + (p.format === 'bouteille' ? ' (bouteille)' : ''), prix: 0, ordre: j + 1, actif: p.actif !== false }; if (jm) o.jetons = p.jetons || {}; else o.cases = p.cases; return o; }) };
+    }));
+  return { format: 'agri-garden-caisse/catalogue', formatVersion: 1, version: ((old && +old.version) || 0) + 1, date: todayIso(), convertiDe: 'soiree',
+    pointsDeVente: [{ id: 'entree', nom: 'Entrée', actif: true }, { id: 'caisse', nom: jm ? 'Jetons' : 'Tickets', actif: true }, { id: 'bar', nom: 'Bar', actif: true }],
+    tickets: jm ? { mode: 'jetons', jetons: t.jetons || [] } : { mode: 'cases', prixCase: +t.prixCase || 3, casesParCarte: +t.casesParCarte || 18 }, categories: cats };
+}
+var SOIR_CONV = { running: false, done: false };
+function soirAutoConvert() {
+  if (SOIR_CONV.running || SOIR_CONV.done || !soireeAncienne()) return;
+  var c0 = featCfg(); if (c0.converti) { SOIR_CONV.done = true; ecranSet('caisse'); return; }
+  var token = getToken(); if (!token) { setTimeout(soirAutoConvert, 3000); return; }
+  SOIR_CONV.running = true;
+  var urlC = '/repos/' + DEPOT_CAISSE + '/contents/catalogue.json';
+  Promise.all([
+    ghFetch('/repos/depot/soiree/contents/catalogue.json', {}, token).then(function (j) { return JSON.parse(b64utf8(j.content)); }, function (e) { if (e.status === 404) return null; throw e; }),
+    ghFetch(urlC, {}, token).then(function (j) { return { sha: j.sha, json: JSON.parse(b64utf8(j.content)) }; }, function (e) { if (e.status === 404) return { sha: null, json: null }; throw e; })
+  ]).then(function (r) {
+    var sc = r[0], cur = r[1];
+    if (!sc || (cur.json && (cur.json.categories || []).length && !cur.json.exemple)) return null; // rien à convertir, ou la Caisse a déjà son catalogue
+    var cat = soirToCaisse(sc, cur.json), body = { message: 'Conversion du catalogue de soirée en catalogue de caisse (Admin)', content: utf8b64(JSON.stringify(cat, null, 1)) };
+    if (cur.sha) body.sha = cur.sha;
+    return ghFetch(urlC, { method: 'PUT', body: JSON.stringify(body) }, token).then(function () { return sc; });
+  }).then(function (sc) {
+    var c = featCfg(); c.f = c.f || {}; c.converti = todayIso(); c.ecran = 'caisse';
+    if (sc) {
+      var jm = sc.tickets && sc.tickets.mode === 'jetons'; c.modeBar = jm ? 'jetons' : 'cases'; modeSet(c.modeBar);
+      [['preventes', c.f.preventes !== false], ['apresMinuit', true], ['stockEvenement', true], ['stock', false], ['commandes', false], ['livraison', false], ['facture', false], ['fond', false], ['prefixe', false], ['multiPdv', true], ['raccourci', false]].forEach(function (x) { c.f[x[0]] = x[1]; });
+      var pm = sc.prevente && sc.prevente.modele;
+      c.preventes = pm ? { type: 'regex', regex: pm, format: 'libre', prixEntree: 12, max: 9 } : { type: 'auto', format: 'hex32', prixEntree: 12, max: 9 };
+    }
+    featChanged(c); ecranSet('caisse'); SOIR_CONV.running = false; SOIR_CONV.done = true;
+    if (typeof CAT !== 'undefined') { CAT.data = null; CAT.base = null; }
+    toast(sc ? 'Ancienne soirée convertie : catalogue de la Caisse créé (entrées, ' + (sc.tickets && sc.tickets.mode === 'jetons' ? 'jetons' : 'cartes à cases') + ', boissons payées au bar)' : 'Ancienne soirée passée sur la Caisse');
+    render();
+  }).catch(function (e) { SOIR_CONV.running = false; setTimeout(soirAutoConvert, 30000); });
+}
+setTimeout(soirAutoConvert, 1800);
+/* Anciens fichiers de ventes de la Caisse Soirée (chlorophylle-caisse/soiree) → fichier de ventes de la Caisse, lisible dans le bilan */
+function soirConv(d, ctx) {
+  if (!d || d.format !== 'chlorophylle-caisse/soiree' || !Array.isArray(d.enregistrements) || (ctx && ctx !== 'sapin')) return d;
+  var ap = d.appareil || {}, pc = +d.prixCase || 0, cpc = +d.casesParCarte || 18, info = {};
+  (d.jetons || []).forEach(function (j) { info[j.id] = { libelle: j.libelle, prix: +j.prix || 0, couleur: j.couleur }; });
+  var pdv = { id: 'soiree-' + (ap.id || '?'), nom: (ap.nom || 'Appareil') + ' (soirée)' };
+  function isTab(l) { return /vip|table/i.test(String(l.produitId) + ' ' + l.libelle); }
+  var ventes = d.enregistrements.map(function (r) {
+    var v = { id: r.id, horodatage: r.horodatage, pointDeVente: pdv, lignes: [], total: +r.total || 0, paiement: r.paiement || { mode: 'barre', cash: 0, bancontact: 0 } };
+    if (r.annulation) v.annulation = r.annulation;
+    if (r.type === 'prevente' || r.qr) {
+      var n = r.qr ? (r.lignes || []).reduce(function (a, l) { return a + (l.produitId === 'prevente-qr' ? l.quantite : 0); }, 0) : (r.personnes > 0 ? r.personnes : 1);
+      v.lignes = [{ produitId: '_prevente', categorie: 'Entrées', libelle: r.sansQR ? 'Prévente sans QR' : 'Prévente QR', prixUnitaire: 0, quantite: n || 1, total: 0, entree: 'personne' }];
+      v.paiement = { mode: 'prevente', cash: 0, bancontact: 0 }; v.prevente = { code: r.code || '_sansqr', forcee: !!r.forcee, anomalie: r.anomalie || '' };
+    } else if (r.type === 'entree') v.lignes = (r.lignes || []).map(function (l) { return { produitId: l.produitId, categorie: 'Entrées', libelle: l.libelle, prixUnitaire: +l.prixUnitaire || 0, quantite: l.quantite, total: +l.total || 0, remise: null, entree: isTab(l) ? 'table' : 'personne' }; });
+    else if (r.type === 'ticket') {
+      var pu = +r.prixCase || pc; if (r.cartes) v.lignes.push({ produitId: '_carte', categorie: 'Cartes', libelle: 'Carte de ' + cpc + ' cases', prixUnitaire: pu * cpc, quantite: r.cartes, total: pu * cpc * r.cartes });
+      if (r.casesSeules) v.lignes.push({ produitId: '_case', categorie: 'Cartes', libelle: 'Case', prixUnitaire: pu, quantite: r.casesSeules, total: pu * r.casesSeules }); v.casesVendues = +r.cases || 0;
+    } else if (r.type === 'jetons') { v.lignes = (r.lignes || []).map(function (l) { return { produitId: '_j_' + l.jetonId, categorie: 'Jetons', libelle: 'Jeton ' + l.libelle, prixUnitaire: +l.prixUnitaire || 0, quantite: l.quantite, total: +l.total || 0 }; }); v.jetonsVendus = r.jetons || {}; v.jetonsInfo = info; }
+    else if (r.type === 'commande') {
+      v.paiement = { mode: 'barre', cash: 0, bancontact: 0 }; v.total = 0;
+      v.lignes = (r.lignes || []).map(function (l) { var o = { produitId: l.produitId, categorie: l.categorie || 'Boissons', libelle: l.libelle + (l.format === 'bouteille' ? ' (bouteille)' : ''), prixUnitaire: 0, quantite: l.quantite, total: 0 }; if (l.totalJetons) { o.jetons = l.jetons; o.totalJetons = l.totalJetons; } else { o.cases = l.cases; o.totalCases = l.totalCases; } return o; });
+      if (r.totalJetons) { v.totalJetons = r.totalJetons; v.jetonsInfo = info; } else v.totalCases = +r.totalCases || 0;
+    }
+    return v;
+  });
+  return { format: 'agri-garden-caisse/ventes', formatVersion: 1, date: d.soiree, pointDeVente: pdv, miseAJour: d.miseAJour || '', convertiDe: 'soiree', ventes: ventes };
 }
 
 function catInput(el) {
@@ -4840,7 +5116,7 @@ function bghLoad(paths, soiree, quiet) {
     res.forEach(function (r) {
       var entry = { name: fileKey(r.p), data: null, status: 'err', note: '', sha: shaOf[r.p] };
       for (var fi = FILES.length - 1; fi >= 0; fi--) if (FILES[fi].name === entry.name) { FILES.splice(fi, 1); upd++; }
-      try { var d = JSON.parse(r.txt); if (okVentes(d) && bilAllowed(ctx).indexOf(caisseOf(d.format)) < 0) entry.note = bilWrongNote(caisseOf(d.format)); else if (okVentes(d)) { entry.data = d; entry.status = 'ok'; entry.caisse = caisseOf(d.format); lastC = entry.caisse; } else entry.note = ERR_FORMAT; } catch (e) { entry.note = 'Fichier illisible (JSON invalide).'; }
+      try { var d = soirConv(JSON.parse(r.txt), ctx); if (okVentes(d) && bilAllowed(ctx).indexOf(caisseOf(d.format)) < 0) entry.note = bilWrongNote(caisseOf(d.format)); else if (okVentes(d)) { entry.data = d; entry.status = 'ok'; entry.caisse = caisseOf(d.format); lastC = entry.caisse; } else entry.note = ERR_FORMAT; } catch (e) { entry.note = 'Fichier illisible (JSON invalide).'; }
       if (entry.status === 'ok' || !quiet) FILES.push(entry); else skipped++;
     });
     if (lastC) F.caisse = lastC;
