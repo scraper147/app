@@ -4,13 +4,7 @@ window.CAISSE_CLIENT = {
  "nom": "CA3V",
  "logo": "",
  "donnees": "github",
- "apps": [
-  {
-   "id": "feu",
-   "nom": "Grand feu",
-   "type": "soiree"
-  }
- ],
+ "apps": [],
  "cle": {
   "v": 1,
   "kdf": "PBKDF2-SHA256",
