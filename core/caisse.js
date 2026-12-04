@@ -1,4 +1,4 @@
-/* caisse · caisse · v39 — code commun à tous les amis */
+/* caisse · caisse · v40 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -371,7 +371,7 @@ function themeGet() {
     police: TH_FONTS[t.police] ? t.police : 'systeme', policeTitres: TH_FONTS[t.policeTitres] ? t.policeTitres : (TH_FONTS[t.police] ? t.police : 'systeme'),
     forme: ['carre', 'pastille'].indexOf(t.forme) >= 0 ? t.forme : 'arrondi', ombre: !!t.ombre, densite: t.densite === 'compacte' ? 'compacte' : 'normale',
     fondImage: t.fondImage || '', voile: Math.max(0, Math.min(85, +(t.voile != null ? t.voile : 35) || 0)),
-    logoAccueil: t.logoAccueil !== false, fondCaisse: t.fondCaisse || '', voileCaisse: Math.max(0, Math.min(85, +(t.voileCaisse != null ? t.voileCaisse : 35) || 0)),
+    logoAccueil: t.logoAccueil !== false, logoAcc: ['app', 'image', 'aucun'].indexOf(t.logoAcc) >= 0 ? t.logoAcc : (t.logoAccueil === false ? 'aucun' : 'app'), logoAccImg: t.logoAccImg || '', logoCaisse: t.logoCaisse === 'image' ? 'image' : 'app', logoCaisseImg: t.logoCaisseImg || '', fondCaisse: t.fondCaisse || '', voileCaisse: Math.max(0, Math.min(85, +(t.voileCaisse != null ? t.voileCaisse : 35) || 0)),
     sombre: { couleur: thHex(sb.couleur, ''), fond: thHex(sb.fond, '') }, soiree: { entrees: thHex((t.soiree || {}).entrees, ''), tickets: thHex((t.soiree || {}).tickets, ''), boissons: thHex((t.soiree || {}).boissons, ''), fond: thHex((t.soiree || {}).fond, '') }, categories: t.categories && typeof t.categories === 'object' ? t.categories : {}, photosVersion: +t.photosVersion || 0,
     ticket: { activite: tk.activite || '', adresse: Array.isArray(tk.adresse) ? tk.adresse.filter(function (x) { return x && String(x).trim(); }) : [], telephone: tk.telephone || '', email: tk.email || '', tva: tk.tva || '', site: tk.site || '',
       merci: tk.merci != null ? tk.merci : d.ticket.merci, mention: tk.mention != null ? tk.mention : d.ticket.mention,
@@ -448,7 +448,7 @@ function themeApply() {
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
     css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
-    if (!t.logoAccueil) css += '#app>.center>img:first-child{display:none}';
+    if (t.logoAcc === 'aucun') css += '#app>.center>img:first-child{display:none}';
     /* fond de l'écran de vente (zone des articles), choisi à part du fond de la page d'accueil */
     if (t.fondCaisse) css += '.body .catalog{background-image:linear-gradient(rgba(255,255,255,' + (t.voileCaisse / 100) + '),rgba(255,255,255,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '");background-size:cover;background-position:center}html[data-theme="dark"] .body .catalog{background-image:linear-gradient(rgba(0,0,0,' + (t.voileCaisse / 100) + '),rgba(0,0,0,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '")}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
@@ -459,7 +459,7 @@ function themeApply() {
   } else {
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3{font-family:' + FT + '}';
     /* Caisse Soirée (toujours sombre) : fond d'écran sur la page d'accueil, voile sombre */
-    if (!t.logoAccueil) css += '.home img.logo{display:none}';
+    if (t.logoAcc === 'aucun') css += '.home img.logo{display:none}';
     if (t.fondCaisse) css += '.full[data-caisse] .main{background-image:linear-gradient(rgba(0,0,0,' + (t.voileCaisse / 100) + '),rgba(0,0,0,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '");background-size:cover;background-position:center}';
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
@@ -587,7 +587,11 @@ function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 
 function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
 function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
 
-var APP_VERSION = 'v39'; // à monter en même temps que le cache de sw.js
+/* v40 : logo de la page d'accueil (logo de l'app, autre image ou aucun) et logo de la barre de la caisse (logo de l'app ou autre image) */
+function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
+function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
+
+var APP_VERSION = 'v40'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2617,7 +2621,7 @@ function vHome() {
   var p = findPlace(S.placeId);
   var opened = S.openedDate === today();
   return '<div class="center">' +
-    '<img src="' + themeLogo('full') + '" alt="' + esc(themeGet().nom) + '" style="width:min(420px,60vw)">' +
+    '<img src="' + (themeLogoAccueil() || themeLogo('full')) + '" alt="' + esc(themeGet().nom) + '" style="width:min(420px,60vw);max-height:30vh;object-fit:contain">' +
     (!CATALOGUE
       ? '<button class="btn btn-primary btn-big" data-a="goSetup">Configurer la tablette</button>' +
         '<div class="sub">' + (S.catLoading ? 'Chargement du catalogue…' : 'Catalogue introuvable : connectez la tablette à internet et rouvrez l\u2019app. Le fichier catalogue.json doit avoir été publié par l\u2019app Admin.') + '</div>'
@@ -2982,7 +2986,7 @@ function vCmd() {
   return html + '</div>';
 }
 function vPosPhone(d, p) {
-  return '<div class="full"><div class="header"><img src="' + themeLogo('text') + '" alt="' + esc(themeGet().nom) + '"><div class="place hplace"><span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + vAutoMini('<br>') + vPrMini('<br>') + '</span></div>' +
+  return '<div class="full"><div class="header"><img src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '"><div class="place hplace"><span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + vAutoMini('<br>') + vPrMini('<br>') + '</span></div>' +
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' +
     '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +
     '<div class="subbar"><div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button>' + vCmdTab() + '</div></div>' +
@@ -2993,7 +2997,7 @@ function vPosPhone(d, p) {
 function vPos() {
   var d = new Date(), p = findPlace(S.placeId);
   if (PHONE) return vPosPhone(d, p);
-  return '<div class="full"><div class="header"><img src="' + themeLogo('text') + '" alt="' + esc(themeGet().nom) + '">' +
+  return '<div class="full"><div class="header"><img src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '">' +
     '<div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button>' + vCmdTab() + '</div>' +
     '<div style="flex:1"></div><div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + vAutoMini('<br>') + vPrMini(ghConfigured() ? ' · ' : '<br>') + '</span></div>' +
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' + '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +

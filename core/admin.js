@@ -1,4 +1,4 @@
-/* caisse · admin · v39 — code commun à tous les amis */
+/* caisse · admin · v40 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -371,7 +371,7 @@ function themeGet() {
     police: TH_FONTS[t.police] ? t.police : 'systeme', policeTitres: TH_FONTS[t.policeTitres] ? t.policeTitres : (TH_FONTS[t.police] ? t.police : 'systeme'),
     forme: ['carre', 'pastille'].indexOf(t.forme) >= 0 ? t.forme : 'arrondi', ombre: !!t.ombre, densite: t.densite === 'compacte' ? 'compacte' : 'normale',
     fondImage: t.fondImage || '', voile: Math.max(0, Math.min(85, +(t.voile != null ? t.voile : 35) || 0)),
-    logoAccueil: t.logoAccueil !== false, fondCaisse: t.fondCaisse || '', voileCaisse: Math.max(0, Math.min(85, +(t.voileCaisse != null ? t.voileCaisse : 35) || 0)),
+    logoAccueil: t.logoAccueil !== false, logoAcc: ['app', 'image', 'aucun'].indexOf(t.logoAcc) >= 0 ? t.logoAcc : (t.logoAccueil === false ? 'aucun' : 'app'), logoAccImg: t.logoAccImg || '', logoCaisse: t.logoCaisse === 'image' ? 'image' : 'app', logoCaisseImg: t.logoCaisseImg || '', fondCaisse: t.fondCaisse || '', voileCaisse: Math.max(0, Math.min(85, +(t.voileCaisse != null ? t.voileCaisse : 35) || 0)),
     sombre: { couleur: thHex(sb.couleur, ''), fond: thHex(sb.fond, '') }, soiree: { entrees: thHex((t.soiree || {}).entrees, ''), tickets: thHex((t.soiree || {}).tickets, ''), boissons: thHex((t.soiree || {}).boissons, ''), fond: thHex((t.soiree || {}).fond, '') }, categories: t.categories && typeof t.categories === 'object' ? t.categories : {}, photosVersion: +t.photosVersion || 0,
     ticket: { activite: tk.activite || '', adresse: Array.isArray(tk.adresse) ? tk.adresse.filter(function (x) { return x && String(x).trim(); }) : [], telephone: tk.telephone || '', email: tk.email || '', tva: tk.tva || '', site: tk.site || '',
       merci: tk.merci != null ? tk.merci : d.ticket.merci, mention: tk.mention != null ? tk.mention : d.ticket.mention,
@@ -448,7 +448,7 @@ function themeApply() {
     if (sb.couleur || sb.fond) css += 'html:root[data-theme="dark"]{' + (sb.couleur ? '--green:' + sb.couleur + ';--green-d:' + thMix(sb.couleur, '#ffffff', .4) + ';--on-green:' + thInk(sb.couleur) + ';' : '') + (sb.fond ? '--ground:' + sb.fond + ';--surface:' + thMix(sb.fond, '#ffffff', .06) + ';' : '') + '}';
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3,.cat,.prod .m,.tabs button,.mt-l{font-family:' + FT + '}';
     css += '.prod{position:relative;overflow:hidden}.prod.ph{height:178px;padding-top:0}.prod .pph{width:calc(100% + 32px);margin:0 -16px 6px;height:84px;object-fit:cover;display:block}';
-    if (!t.logoAccueil) css += '#app>.center>img:first-child{display:none}';
+    if (t.logoAcc === 'aucun') css += '#app>.center>img:first-child{display:none}';
     /* fond de l'écran de vente (zone des articles), choisi à part du fond de la page d'accueil */
     if (t.fondCaisse) css += '.body .catalog{background-image:linear-gradient(rgba(255,255,255,' + (t.voileCaisse / 100) + '),rgba(255,255,255,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '");background-size:cover;background-position:center}html[data-theme="dark"] .body .catalog{background-image:linear-gradient(rgba(0,0,0,' + (t.voileCaisse / 100) + '),rgba(0,0,0,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '")}';
     if (t.fondImage) css += '#app>.center{background-image:linear-gradient(rgba(255,255,255,' + (t.voile / 100) + '),rgba(255,255,255,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}html[data-theme="dark"] #app>.center{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '")}';
@@ -459,7 +459,7 @@ function themeApply() {
   } else {
     css += 'body,button,input,select,textarea{font-family:' + F + '}h1,h2,h3{font-family:' + FT + '}';
     /* Caisse Soirée (toujours sombre) : fond d'écran sur la page d'accueil, voile sombre */
-    if (!t.logoAccueil) css += '.home img.logo{display:none}';
+    if (t.logoAcc === 'aucun') css += '.home img.logo{display:none}';
     if (t.fondCaisse) css += '.full[data-caisse] .main{background-image:linear-gradient(rgba(0,0,0,' + (t.voileCaisse / 100) + '),rgba(0,0,0,' + (t.voileCaisse / 100) + ')),url("' + t.fondCaisse + '");background-size:cover;background-position:center}';
     if (t.fondImage) css += '.home{background-image:linear-gradient(rgba(0,0,0,' + (t.voile / 100) + '),rgba(0,0,0,' + (t.voile / 100) + ')),url("' + t.fondImage + '");background-size:cover;background-position:center}';
   }
@@ -586,6 +586,10 @@ function ofRemise(o) { var r = o && o.remise; if (!r || !(+r.valeur > 0)) return
 function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 'euro' ? p - r.valeur : p * (1 - Math.min(100, r.valeur) / 100); return Math.max(0, Math.round(p * 100) / 100); }
 function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
 function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
+
+/* v40 : logo de la page d'accueil (logo de l'app, autre image ou aucun) et logo de la barre de la caisse (logo de l'app ou autre image) */
+function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
+function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
 
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'jeton'); localStorage.setItem(KP + 'admin-gh-tokens', '["jeton"]'); } } catch (e) {}
 var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
@@ -4419,7 +4423,7 @@ function thModele(id) {
   ['couleur', 'accent', 'fond', 'barre', 'tuile', 'police', 'policeTitres', 'forme', 'ombre'].forEach(function (k) { if (m[k] === '' ) delete t[k]; else t[k] = m[k]; }); t.modele = m.id;
   themeSaveCopy({ t: t, version: o.version, publieLe: o.publieLe, pending: true, err: null }); themeApply(); render(); clearTimeout(TH_PUB.timer); TH_PUB.timer = setTimeout(thPublish, 800);
 }
-function thRefresh() { var p = document.getElementById('apPrev'); if (p) p.innerHTML = vApPreview(); var st = document.getElementById('apStatus'); if (st) st.innerHTML = thStatus(); var br = document.querySelector('.shell .brand'); if (br) { var im = br.querySelector('img'); if (im) im.src = CLIENT.logoClient || themeLogo('square'); var sp = br.querySelector('.name span'); if (sp && !CLIENT.nomClient) sp.textContent = themeGet().nom; } }
+function thRefresh() { var p = document.getElementById('apPrev'); if (p) p.innerHTML = vApPreview(); if (typeof apRefresh2 === 'function') apRefresh2(); var st = document.getElementById('apStatus'); if (st) st.innerHTML = thStatus(); var br = document.querySelector('.shell .brand'); if (br) { var im = br.querySelector('img'); if (im) im.src = CLIENT.logoClient || themeLogo('square'); var sp = br.querySelector('.name span'); if (sp && !CLIENT.nomClient) sp.textContent = themeGet().nom; } }
 function thPublish() {
   if (TH_PUB.busy) { clearTimeout(TH_PUB.timer); TH_PUB.timer = setTimeout(thPublish, 800); return; }
   var o = themeCopy(); if (!o.pending) return;
@@ -4513,7 +4517,7 @@ function vEmoGrid(cid, cur) {
   return '<div class="apemogrid">' + TH_EMOJIS.map(function (g) { return '<div class="apemog"><small>' + esc(g[0]) + '</small><div>' + g[1].split(' ').map(function (e) { return '<button class="' + (e === cur ? 'on' : '') + '" data-p="emoPick" data-cat="' + esc(cid) + '" data-v="' + e + '">' + e + '</button>'; }).join('') + '</div></div>'; }).join('') +
     '<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-p="emoPick" data-cat="' + esc(cid) + '" data-v="">Aucune icône</button><button class="btn sm" data-p="emoOpen" data-v="">Fermer</button></div></div>';
 }
-function vApparence(part) {
+function vApparenceV7(part) {
   var t = themeGet(), d = themeCopy().t || {}, tk = (d.ticket || {}), ad = tk.adresse || [], TT = t.ticket;
   function fld(lab, path, val, ph, type, extra) { return '<label class="fl">' + lab + '</label><input type="' + (type || 'text') + '" data-ap="' + path + '" value="' + esc(val == null ? '' : val) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '>'; }
   function sel(lab, path, val, opts) { return '<label class="fl">' + lab + '</label><select data-ap="' + path + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
@@ -4610,6 +4614,110 @@ function phPublish() {
       function () { PH_PUB.busy = false; var s3 = document.getElementById('phStatus'); if (s3) s3.innerHTML = phStatus(); });
 }
 function featDepTxt(it, f) { if (it.id === 'mixte') return 'Nécessite « Cash » et « Bancontact »'; if ((it.id === 'tiroir' || it.id === 'fond') && !featOn(f, 'cash')) return 'Nécessite « Cash »'; return 'Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »'; }
+/* =============== v40 : Apparence de l'app en trois parties (Général, Page d'accueil, Page de caisse), deux aperçus =============== */
+var AP_TAB = 'general';
+function apX() {
+  var t = themeGet(), d = themeCopy().t || {};
+  function fld(lab, path, val, ph) { return '<label class="fl">' + lab + '</label><input type="text" data-ap="' + path + '" value="' + esc(val == null ? '' : val) + '" placeholder="' + esc(ph || '') + '">'; }
+  function sel(lab, path, val, opts) { return '<label class="fl">' + lab + '</label><select data-ap="' + path + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  function chk(lab, path, on) { return '<label class="tog"><input type="checkbox" data-ap="' + path + '"' + (on ? ' checked' : '') + '>' + esc(lab) + '</label>'; }
+  function clr(lab, path, val, def) { return '<div><label class="fl">' + lab + '</label><div class="aprow" style="gap:6px;flex-wrap:nowrap"><input type="color" data-ap="' + path + '" value="' + (val || def) + '">' + (val ? '<button class="btn sm" data-p="thClr" data-v="' + path + '" title="Revenir à l’automatique">auto</button>' : '<span class="faint">auto</span>') + '</div></div>'; }
+  function img(lab, id, has, del, hint) { return '<label class="fl">' + lab + '</label><div class="aprow"><input type="file" id="' + id + '" accept="image/*">' + (has ? '<button class="btn sm danger" ' + del + '>Retirer</button>' : '') + '</div>' + (hint ? '<p class="hint">' + hint + '</p>' : ''); }
+  function h(x) { return '<h4 class="aph">' + x + '</h4>'; }
+  function choix(key, cur, opts) { return '<div class="apmode" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">' + opts.map(function (o) { return '<button class="apmod apong' + (cur === o[0] ? ' on' : '') + '" data-apx="' + key + '" data-v="' + o[0] + '">' + (o[2] ? '<img src="' + o[2] + '" alt="" style="width:100%;height:40px;object-fit:contain">' : '<span class="apph0" style="width:40px;height:40px;font-size:16px">' + (o[0] === 'aucun' ? '∅' : '+') + '</span>') + '<b>' + esc(o[1]) + '</b></button>'; }).join('') + '</div>'; }
+  return { t: t, d: d, fld: fld, sel: sel, chk: chk, clr: clr, img: img, h: h, choix: choix };
+}
+function vApGeneral(X) {
+  var t = X.t, d = X.d, h = X.h, fonts = Object.keys(TH_FONTS).map(function (k) { return [k, TH_FONTS[k].nom]; }), ctr = [];
+  if (t.fond && thContrast(t.fond, '#1C2219') < 4.5) ctr.push('le fond est trop foncé pour le texte');
+  if (thContrast(t.couleur, '#ffffff') < 3 && thContrast(t.couleur, '#111111') < 3) ctr.push('la couleur principale contraste peu');
+  if (t.tuile && t.fond && thContrast(t.tuile, t.fond) < 1.05) ctr.push('tuiles et fond presque identiques');
+  return h('Style') + '<div class="apmode">' + [['clair', '☀︎ Clair', 'Fond clair, texte foncé'], ['sombre', '☾ Sombre', 'Fond sombre, texte clair']].map(function (m) { return '<button class="apmod' + (t.mode === m[0] ? ' on' : '') + '" data-p="thMode" data-v="' + m[0] + '"><b>' + m[1] + '</b><small>' + m[2] + '</small></button>'; }).join('') + '</div><p class="hint">S’applique à l’Admin et à la caisse de tous les appareils.</p>' +
+    h('Modèles') + '<div class="apmods">' + TH_MODELES.map(function (m) {
+      return '<button class="apmod' + (t.modele === m.id ? ' on' : '') + '" data-p="thModele" data-v="' + m.id + '" style="font-family:' + TH_FONTS[m.policeTitres].css + '"><span class="sw" style="background:' + (m.barre === '#FFFFFF' ? m.couleur : m.barre) + '"></span><span class="sw" style="background:' + m.couleur + '"></span><span class="sw" style="background:' + m.accent + '"></span><b>' + esc(m.nom) + '</b></button>'; }).join('') + '</div><p class="hint">Un modèle règle couleurs, polices et formes ; le reste est gardé.</p>' +
+    h('Identité') + X.fld('Nom du commerce', 'nom', d.nom, 'Caisse') + X.img('Logo de l’app', 'apLogo', !!t.logo, 'data-p="thLogoDel"', 'Utilisé par défaut sur la page d’accueil, dans la barre de la caisse et sur le ticket. Sans logo : une icône et le nom du commerce.') +
+    h('Icône de l’onglet') + '<div class="apmode" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">' + [['defaut', 'Par défaut', '../' + RACINE.replace(/^\.\.\//, '') + 'core/icons/caisse-192.png'], ['logo', 'Logo de l’app', t.logo || themeLogo('square')]].concat(CLIENT.logoClient ? [['client', 'Logo du client', CLIENT.logoClient]] : []).concat([['image', 'Image au choix', t.ongletImage]]).map(function (o) {
+      return '<button class="apmod apong' + (t.onglet === o[0] ? ' on' : '') + '" data-p="thOnglet" data-v="' + o[0] + '">' + (o[2] ? '<img src="' + o[2] + '" alt="">' : '<span class="apph0" style="width:32px;height:32px;font-size:18px">+</span>') + '<b>' + esc(o[1]) + '</b></button>'; }).join('') + '</div>' +
+    (t.onglet === 'image' ? X.img('Image de l’onglet (carrée de préférence)', 'apOnglet', !!t.ongletImage, 'data-p="thOngletDel"', '') : '') +
+    h('Couleurs') + '<div class="aprow">' + X.clr('Principale', 'couleur', d.couleur, t.couleur) + X.clr('Accent', 'accent', d.accent, t.accent) + X.clr('Fond', 'fond', t.fond, '#F5F7FA') + X.clr('Barre du haut', 'barre', t.barre, '#FFFFFF') + X.clr('Tuiles', 'tuile', t.tuile, '#FFFFFF') + '</div>' +
+    (ctr.length ? '<p class="hint warnt">Lisibilité : ' + ctr.join(' ; ') + '.</p>' : '<p class="hint okt">Contrastes lisibles.</p>') +
+    (t.mode === 'sombre' ? h('Couleurs du thème sombre') + '<div class="aprow">' + X.clr('Couleur principale', 'sombre.couleur', t.sombre.couleur, thMix(t.couleur, '#ffffff', .45)) + X.clr('Fond', 'sombre.fond', t.sombre.fond, '#0B0F14') + '</div>' : '') +
+    h('Polices') + '<div class="aprow"><div>' + X.sel('Titres', 'policeTitres', t.policeTitres, fonts) + '</div><div>' + X.sel('Texte', 'police', t.police, fonts) + '</div></div><p class="hint">Polices de l’appareil (fonctionne hors ligne) : le rendu peut varier un peu d’une tablette à l’autre.</p>' +
+    h('Formes') + '<div class="aprow"><div>' + X.sel('Boutons et tuiles', 'forme', t.forme, [['arrondi', 'Arrondis'], ['carre', 'Carrés'], ['pastille', 'Pastilles']]) + '</div><div>' + X.sel('Densité', 'densite', t.densite, [['normale', 'Normale'], ['compacte', 'Compacte']]) + '</div></div>' + X.chk('Ombres sous les tuiles et cartes', 'ombre', t.ombre);
+}
+function vApAccueil(X) {
+  var t = X.t, h = X.h;
+  return h('Logo de la page d’accueil') + X.choix('logoAcc', t.logoAcc, [['app', 'Logo de l’app', themeLogo('full')], ['image', 'Autre logo', t.logoAccImg], ['aucun', 'Pas de logo', '']]) +
+    (t.logoAcc === 'image' ? X.img('Logo de la page d’accueil', 'apLogoAcc', !!t.logoAccImg, 'data-apx="logoAccDel"', 'Image redimensionnée sur l’appareil (800 × 300 au plus). Sans image : le logo de l’app.') : '') +
+    h('Fond d’écran de la page d’accueil') + X.img('Image', 'apFond', !!t.fondImage, 'data-p="thFondDel"', '') + (t.fondImage ? '<label class="fl">Voile pour la lisibilité : ' + t.voile + ' %</label><input type="range" min="0" max="85" step="5" data-ap="voile" value="' + t.voile + '">' : '<p class="hint">Sans image : la couleur de fond.</p>') +
+    '<p class="hint">Les tuiles (Caisse, Entrées…) prennent la couleur principale et la couleur d’accent (onglet Général).</p>';
+}
+function vApCaisseForm(X) {
+  var t = X.t, h = X.h, cats = thCatList();
+  return h('Logo de la barre du haut') + X.choix('logoCaisse', t.logoCaisse, [['app', 'Logo de l’app', themeLogo('text')], ['image', 'Autre logo', t.logoCaisseImg]]) +
+    (t.logoCaisse === 'image' ? X.img('Logo de la barre', 'apLogoCaisse', !!t.logoCaisseImg, 'data-apx="logoCaisseDel"', 'Image large et basse de préférence (affichée sur 40 px de haut). Sans image : le logo de l’app.') : '') +
+    h('Fond d’écran de la zone des articles') + X.img('Image', 'apFondCaisse', !!t.fondCaisse, 'data-p="thFondCaisseDel"', '') + (t.fondCaisse ? '<label class="fl">Voile pour la lisibilité : ' + t.voileCaisse + ' %</label><input type="range" min="0" max="85" step="5" data-ap="voileCaisse" value="' + t.voileCaisse + '">' : '<p class="hint">Sans image : la couleur de fond.</p>') +
+    h('Catégories') + (cats.length ? '<p class="hint">Couleur (onglet et liseré des tuiles) et icône affichée devant le nom de la catégorie.</p><div class="apcats">' + cats.map(function (k) { var c = t.categories[k.id] || {};
+      return '<div class="apcat"><input type="color" data-ap="categories.' + esc(k.id) + '.couleur" value="' + (c.couleur || t.couleur) + '">' + '<button class="apemo' + (c.emoji ? '' : ' vide') + '" data-p="emoOpen" data-v="' + esc(k.id) + '" title="Icône de la catégorie">' + (c.emoji ? esc(c.emoji) : 'Icône') + '</button><span>' + esc(k.nom) + '</span>' + (c.couleur ? '<button class="btn sm" data-p="thClr" data-v="categories.' + esc(k.id) + '.couleur">auto</button>' : '') + '</div>' + (TH_EMO === k.id ? vEmoGrid(k.id, c.emoji) : ''); }).join('') + '</div>' : '<p class="hint">Publiez d’abord un catalogue.</p>') +
+    h('Photos des articles') + (cats.length ? '<div class="apphotos">' + cats.map(function (k) { return (k.produits || []).filter(function (p) { return p.actif !== false && !/^(frais-de-)?livraison$/i.test(slug(p.libelle || '')); }).map(function (p) { var ph = thPhotoGet(p.id);
+      return '<div class="apph">' + (ph ? '<img src="' + ph + '" alt="">' : '<span class="apph0">+</span>') + '<small>' + esc(p.libelle) + '</small><label class="btn sm">' + (ph ? 'Changer' : 'Photo') + '<input type="file" accept="image/*" data-photo="' + esc(p.id) + '" hidden></label>' + (ph ? '<button class="btn sm danger" data-p="thPhotoDel" data-v="' + esc(p.id) + '">Retirer</button>' : '') + '</div>'; }).join(''); }).join('') + '</div><p class="hint" id="phStatus">' + phStatus() + '</p>' : '<p class="hint">Publiez d’abord un catalogue.</p>');
+}
+/* Aperçus */
+function apStyle() {
+  var t = themeGet(), dk = t.mode === 'sombre', fond = dk ? (t.sombre.fond || '#0B0F14') : (t.fond || '#F5F7FA'), surf = dk ? thMix(fond, '#ffffff', .06) : (t.tuile || '#ffffff');
+  var main = dk ? (t.sombre.couleur || thMix(t.couleur, '#ffffff', .45)) : t.couleur;
+  return { t: t, dk: dk, fond: fond, surf: surf, main: main, acc: t.accent, ink: dk ? '#E3E9F0' : '#1F2933', muted: dk ? '#A0ABB8' : '#5B6573', F: TH_FONTS[t.police].css, FT: TH_FONTS[t.policeTitres].css,
+    rad: t.forme === 'carre' ? '3px' : t.forme === 'pastille' ? '22px' : '14px', sh: t.ombre ? 'box-shadow:0 4px 14px rgba(0,0,0,.12);' : '' };
+}
+function vApPrevAccueil() {
+  var s = apStyle(), t = s.t, lg = themeLogoAccueil(), w = s.dk ? '0,0,0' : '255,255,255', home = s.dk ? s.fond : '#ffffff';
+  function tile(ttl, sub, stat, c) { return '<div style="flex:1 1 120px;background:' + s.surf + ';border:1px solid rgba(0,0,0,.08);border-top:6px solid ' + c + ';border-radius:' + s.rad + ';padding:10px 8px;text-align:center;' + s.sh + '"><b style="display:block;font-family:' + s.FT + ';font-size:17px;color:' + s.ink + '">' + ttl + '</b><span style="display:block;font-weight:700;font-size:12px;color:' + c + '">' + sub + '</span><span style="font-size:11px;color:' + s.muted + '">' + stat + '</span></div>'; }
+  return '<div class="apapp" style="font-family:' + s.F + ';background:' + home + (t.fondImage ? ';background-image:linear-gradient(rgba(' + w + ',' + t.voile / 100 + '),rgba(' + w + ',' + t.voile / 100 + ')),url(' + t.fondImage + ');background-size:cover;background-position:center' : '') + ';display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;min-height:220px;justify-content:center">' +
+    (lg ? '<img src="' + lg + '" alt="" style="max-width:75%;max-height:70px;object-fit:contain">' : '') +
+    '<div style="display:flex;gap:8px;width:100%;flex-wrap:wrap">' + tile('Caisse', 'Ouvrir la caisse', '0 vente aujourd’hui', s.main) + (FEAT('entrees') ? tile('Entrées', 'Caisse des entrées', '0 entrée aujourd’hui', s.acc) : '') + '</div>' +
+    '<span style="font-size:12px;font-weight:700;color:' + s.ink + '">Point de vente</span></div>';
+}
+function vApPrevCaisse() {
+  var s = apStyle(), t = s.t, w = s.dk ? '0,0,0' : '255,255,255', bar = t.barre || (s.dk ? '#131A22' : '#ffffff');
+  var cats = (thCatList()[0] || { id: '', nom: 'Boissons', produits: [{ id: '', libelle: 'Article', prix: 2.5 }] }), cc = themeCatStyle(cats.id) || s.main, pr = (cats.produits || [])[0] || { libelle: 'Article', prix: 2.5 }, ph = pr.id ? thPhotoGet(pr.id) : '', brad = t.forme === 'carre' ? '3px' : t.forme === 'pastille' ? '999px' : '10px';
+  return '<div class="apapp" style="font-family:' + s.F + ';background:' + s.fond + ';padding:0;overflow:hidden">' +
+    '<div class="apbar" style="background:' + bar + ';border-color:' + s.main + ';border-radius:0;margin:0"><img src="' + themeLogoCaisse() + '" alt=""></div>' +
+    '<div style="padding:10px 12px 14px' + (t.fondCaisse ? ';background-image:linear-gradient(rgba(' + w + ',' + t.voileCaisse / 100 + '),rgba(' + w + ',' + t.voileCaisse / 100 + ')),url(' + t.fondCaisse + ');background-size:cover;background-position:center' : '') + '">' +
+    '<div class="apbtns"><span class="apb" style="background:' + cc + ';color:' + thInk(cc) + ';border-radius:' + brad + ';font-family:' + s.FT + '">' + esc(themeCatEmoji(cats.id) + cats.nom) + '</span><span class="apb ghost" style="border-color:' + s.main + ';color:' + s.main + ';border-radius:' + brad + ';background:transparent">Historique</span></div>' +
+    '<div class="aptile" style="color:' + s.ink + ';background:' + s.surf + ';border-radius:' + s.rad + ';' + s.sh + 'border-top:5px solid ' + cc + '">' + (ph ? '<img src="' + ph + '" alt="">' : '') + '<b style="font-family:' + s.FT + '">' + esc(pr.libelle) + '</b><span style="color:' + s.main + '">' + (Number(pr.prix) || 0).toFixed(2).replace('.', ',') + ' €</span></div>' +
+    '<span class="apb" style="display:block;text-align:center;background:' + s.main + ';color:' + thInk(s.main) + ';border-radius:' + brad + ';margin-top:12px;font-family:' + s.FT + '">Encaisser</span></div></div>';
+}
+function vApPrevs() {
+  return (AP_TAB !== 'caisse' ? '<div class="fl">Aperçu de la page d’accueil</div><div id="apPrevH">' + vApPrevAccueil() + '</div>' : '') +
+    (AP_TAB !== 'accueil' ? '<div class="fl"' + (AP_TAB === 'general' ? ' style="margin-top:14px"' : '') + '>Aperçu de la page de caisse</div><div id="apPrevC">' + vApPrevCaisse() + '</div>' : '');
+}
+function apRefresh2() { var a = document.getElementById('apPrevH'), b = document.getElementById('apPrevC'); if (a) a.innerHTML = vApPrevAccueil(); if (b) b.innerHTML = vApPrevCaisse(); }
+function vApparence(part) {
+  if (part === 'ticket' || SOIREE) return vApparenceV7(part);
+  var X = apX(), tabs = [['general', 'Général'], ['accueil', 'Page d’accueil'], ['caisse', 'Page de caisse']];
+  thLoadCats();
+  var form = AP_TAB === 'accueil' ? vApAccueil(X) : AP_TAB === 'caisse' ? vApCaisseForm(X) : vApGeneral(X);
+  return '<section><h3>Apparence de l’app</h3><p class="lead">Réglages communs (Général), puis la page d’accueil et la page de caisse, chacune avec son logo, son fond et son aperçu. Publié dans <span class="mono">theme.json</span>, à côté du catalogue.</p>' +
+    '<p class="hint" id="apStatus">' + thStatus() + '</p>' +
+    '<div class="aptabs" role="tablist">' + tabs.map(function (x) { return '<button role="tab" class="' + (AP_TAB === x[0] ? 'on' : '') + '" data-apx="tab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="apgrid"><div class="apform">' + form + '</div><div class="apprev">' + vApPrevs() + '</div></div></section>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-apx]'); if (!b) return;
+  var a = b.getAttribute('data-apx'), v = b.getAttribute('data-v');
+  if (a === 'tab') AP_TAB = v;
+  else if (a === 'logoAcc') thSet('logoAcc', v);
+  else if (a === 'logoCaisse') thSet('logoCaisse', v);
+  else if (a === 'logoAccDel') thSet('logoAccImg', '');
+  else if (a === 'logoCaisseDel') thSet('logoCaisseImg', '');
+  render();
+});
+document.addEventListener('change', function (e) {
+  var el = e.target; if (!el || !el.files || !el.files[0]) return;
+  if (el.id === 'apLogoAcc') thImage(el.files[0], 800, 300, false, function (u) { thSet('logoAccImg', u); render(); });
+  else if (el.id === 'apLogoCaisse') thImage(el.files[0], 800, 200, false, function (u) { thSet('logoCaisseImg', u); render(); });
+});
+
 function featCount() { var n = 0, on = 0; FEATURES.forEach(function (g) { g.items.forEach(function (it) { n++; if (FEAT(it.id)) on++; }); }); return on + ' fonctionnalités actives sur ' + n; }
 /* Paramètres › Fonctionnalités : une carte par groupe, un interrupteur par fonctionnalité */
 function vFeatures() {
