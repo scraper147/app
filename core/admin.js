@@ -1,4 +1,4 @@
-/* caisse · admin · v37 — code commun à tous les amis */
+/* caisse · admin · v38 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -1363,11 +1363,12 @@ SUBS.chloro = [{ id: 'catalogue', nom: 'Catalogue', render: function () { render
 var SUBS_PAR_ALL = SUBS.parametres.slice();
 (function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('stock') + 1; SUBS.sapin.splice(i, 0, { id: 'stockevt', nom: 'Comptage du stock', render: function () { renderStock(); } }); })();
 (function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('bilan'); SUBS.sapin.splice(i < 0 ? SUBS.sapin.length : i, 0, { id: 'preventes', nom: 'Préventes', render: function () { renderPreventes(); } }); })();
+(function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('catalogue') + 1; SUBS.sapin.splice(i, 0, { id: 'entrees', nom: 'Entrées', render: function () { renderCatalogue(); } }); })();
 var SUBS_SAPIN_ALL = SUBS.sapin.slice(), MODULES_ALL = MODULES.slice();
 /* Menus selon Admin › Paramètres › Fonctionnalités */
 function featApply() {
   try { document.documentElement.setAttribute('data-theme', themeGet().mode === 'sombre' ? 'dark' : 'light'); } catch (e) {}
-  var want = { catalogue: 1, offres: FEAT('offres'), stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin'), preventes: FEAT('preventes') };
+  var want = { catalogue: 1, offres: FEAT('offres'), stock: FEAT('stock'), stockevt: FEAT('stockEvenement'), caisse: FEAT('fond'), commandes: FEAT('commandes'), factures: FEAT('facture'), livraisons: FEAT('gestionLivraisons'), bilan: 1, hist: FEAT('historiqueAdmin'), preventes: FEAT('preventes'), entrees: FEAT('entrees') };
   SUBS.sapin = SUBS_SAPIN_ALL.filter(function (x) { return want[x.id]; });
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
@@ -3660,7 +3661,7 @@ function renderCatalogue() {
   if (!CAT.data && !CAT.loading) { loadCatFor(CAT.repo); return; }
   var errs = catErrors(CAT.data), canPub = CAT.data && !errs.length && (dirty() || !CAT.base) && !CAT.busy, unlocked = !!getToken();
   var reps = catRepos();
-  var band = '<div class="band"><div class="band-top"><h1>' + (CAT_CUR === 'sapin' ? 'Catalogue' : CAT_CUR === 'soiree' ? 'Catalogue de la soirée' : 'Catalogue du bar') + '</h1></div>' +
+  var band = '<div class="band"><div class="band-top"><h1>' + (ENTV() ? 'Entrées' : CAT_CUR === 'sapin' ? 'Catalogue' : CAT_CUR === 'soiree' ? 'Catalogue de la soirée' : 'Catalogue du bar') + '</h1></div>' +
     '<div class="cat-bar">' + (reps.length > 1 ? '<div class="rsel" role="group" aria-label="Caisse">' : '<div class="rsel" hidden>') + reps.map(function (r) { return '<button class="rchip' + (CAT.repo === r.id ? ' on' : '') + '" data-c="repo" data-v="' + r.id + '">' + esc(r.nom) + '</button>'; }).join('') + '</div>' +
     '<p class="cat-status num" id="catStatus">' + catStatusLine() + '</p>' +
     '<div class="cat-acts"><button class="ghost" data-c="reload"' + (CAT.loading ? ' disabled' : '') + '>Recharger</button>' +
@@ -3669,8 +3670,10 @@ function renderCatalogue() {
     (unlocked ? '<button class="pick" id="pubBtn" data-c="askPublish"' + (canPub ? '' : ' disabled') + '>Publier la version ' + nextVersion() + '</button>'
       : '<button class="pick" data-a="go" data-v="parametres">Déverrouiller la publication</button>') + '</div></div></div>';
   if (!CAT.data) { el.innerHTML = band + '<main><section><p class="empty">Chargement du catalogue…</p></section></main>' + vToast(); return; }
-  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vBarSettings(CAT.data) + vPdv()) + CAT.data.categories.map(vCategory).join('') +
-    '<div class="addcat"><button class="btn" data-c="catAdd">+ Ajouter une catégorie</button>' + (dirty() ? '<button class="btn" data-c="askRevert">Annuler toutes les modifications</button>' : '') + '</div>' +
+  el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + (ENTV() ? vEntreesEd() + (dirty() ? '<div class="addcat"><button class="btn" data-c="askRevert">Annuler toutes les modifications</button></div>' : '') : vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vBarSettings(CAT.data) + vPdv()) +
+    (FEAT('entrees') && CAT.data.categories.some(function (k) { return k.entrees === true; }) ? '<p class="hint">Les entrées (types et prix) se règlent dans Gestion d’événement › Entrées.</p>' : '') +
+    CAT.data.categories.map(function (k, ci) { return FEAT('entrees') && k.entrees === true ? '' : vCategory(k, ci); }).join('') +
+    '<div class="addcat"><button class="btn" data-c="catAdd">+ Ajouter une catégorie</button>' + (dirty() ? '<button class="btn" data-c="askRevert">Annuler toutes les modifications</button>' : '') + '</div>') +
     (CAT.confirm && CAT.confirm.type === 'revert' ? '<div class="alerts"><div class="alert confirm">Revenir au catalogue ' + (CAT.base ? 'en ligne (version ' + CAT.base.version + ')' : 'd’exemple') + ' et perdre les modifications ? <span class="cbtns"><button class="btn danger" data-c="revert">Tout annuler</button><button class="btn" data-c="cancel">Garder mes modifications</button></span></div></div>' : '') +
     '</main>' + vToast();
 }
@@ -3734,7 +3737,7 @@ function vCategory(k, ci) {
   return '<section class="catsec' + (k.actif ? '' : ' off') + '"><div class="cathead"><input type="text" class="cname" id="cat-' + esc(k.id) + '" aria-label="Nom de la catégorie" data-cf="c.nom" data-ci="' + ci + '" value="' + esc(k.nom) + '">' +
     '<div class="ctools"><label class="tog"><input type="checkbox" data-cf="c.actif" data-ci="' + ci + '"' + (k.actif ? ' checked' : '') + '>Visible</label>' +
     (!so && caMode(CAT.data) !== 'argent' ? '<label class="tog" title="Articles payés au bar en ' + caMode(CAT.data) + ' (pas en €)"><input type="checkbox" data-cf="c.barre" data-ci="' + ci + '"' + (k.barre === true ? ' checked' : '') + '>Payée au bar</label>' : '') +
-    (so ? '' : '<label class="tog" title="Articles qui comptent des entrées (personnes ou tables) ; avec les préventes : bouton « Scanner une prévente »"><input type="checkbox" data-cf="c.entrees" data-ci="' + ci + '"' + (k.entrees === true ? ' checked' : '') + '>Entrées</label>') +
+    (true ? '' : '<label class="tog" title="Articles qui comptent des entrées (personnes ou tables) ; avec les préventes : bouton « Scanner une prévente »"><input type="checkbox" data-cf="c.entrees" data-ci="' + ci + '"' + (k.entrees === true ? ' checked' : '') + '>Entrées</label>') +
     (so ? '' : '<label class="tog" title="Afficher le nom de la catégorie devant l’article dans le panier et les ventes"><input type="checkbox" data-cf="c.prefixe" data-ci="' + ci + '"' + (k.prefixe !== false ? ' checked' : '') + '>Nom devant l’article</label>') +
     '<span class="ord"><button data-c="cUp" data-ci="' + ci + '" aria-label="Monter la catégorie"' + (ci ? '' : ' disabled') + '>↑</button><button data-c="cDown" data-ci="' + ci + '" aria-label="Descendre la catégorie"' + (ci < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="askCatDel" data-ci="' + ci + '">Supprimer</button></span></div></div>' +
     (conf ? '<div class="alert confirm">Supprimer « ' + esc(k.nom) + ' » et ses ' + k.produits.length + ' article(s) ? <span class="cbtns"><button class="btn danger" data-c="catDel" data-ci="' + ci + '">Supprimer</button><button class="btn" data-c="cancel">Annuler</button></span></div>' : '') +
@@ -3808,6 +3811,7 @@ function catClick(el) {
   else if (c === 'eUp') { var ei = +el.getAttribute('data-i'); mv(d.entrees, ei, ei - 1); }
   else if (c === 'eDown') { var ej = +el.getAttribute('data-i'); mv(d.entrees, ej, ej + 1); }
   else if (c === 'pAdd') { var k = d.categories[ci]; var id = uid(slug(k.id).slice(0, 8) + '-', allProductIds()); k.produits.push(isSoiree(d) ? { id: id, libelle: '', format: 'verre', cases: NaN, jetons: {}, ordre: k.produits.length + 1, actif: true } : { id: id, libelle: '', prix: NaN, ordre: k.produits.length + 1, actif: true }); saveDraft(); render(); var f = document.getElementById('lib-' + id); if (f) f.focus(); return; }
+  else if (c === 'entInit') { var np = entInit(d); saveDraft(); render(); var fi = document.getElementById('lib-' + np); if (fi) fi.focus(); return; }
   else if (c === 'catAdd') { var t = {}; d.categories.forEach(function (x) { t[x.id] = 1; }); var cid = uid('cat', t); d.categories.push({ id: cid, nom: '', ordre: d.categories.length + 1, actif: true, produits: [] }); saveDraft(); render(); var g = document.getElementById('cat-' + cid); if (g) { g.focus(); g.scrollIntoView({ block: 'center' }); } return; }
   else if (c === 'pdvAdd') { var tp = {}; d.pointsDeVente.forEach(function (x) { tp[x.id] = 1; }); d.pointsDeVente.push({ id: uid('pdv', tp), nom: '', actif: true }); saveDraft(); render(); var h = document.getElementById('pdv-' + (d.pointsDeVente.length - 1)); if (h) h.focus(); return; }
   saveDraft(); render();
@@ -4270,6 +4274,36 @@ document.addEventListener('click', function (e) {
 function faChampsHtml(f) { return '<div class="fainfo"><div>' + f.champs.map(function (c, i) { var v = c.valeur ? esc(c.valeur) : '<span class="faint">—</span>'; return i ? esc(c.titre) + ' : ' + v : '<strong>' + v + '</strong> <span class="faint">(' + esc(c.titre) + ')</span>'; }).join('<br>') + '</div></div>'; }
 function faChampsTxt(f) { return Array.isArray(f.champs) ? f.champs.filter(function (c) { return ['societe', 'adresse', 'tva', 'email'].indexOf(c.id) < 0; }).map(function (c) { return c.titre + ' : ' + (c.valeur || ''); }).join(' ; ') : ''; }
 
+/* =============== v38 : Gestion d'événement › Entrées (types d'entrée et prix) =============== */
+function ENTV() { return MOD === 'sapin' && SUB.sapin === 'entrees'; }
+function entRow(k, ci, p, pi, n) {
+  return '<tr class="' + (p.actif ? '' : 'off') + '"><td><input type="text" id="lib-' + esc(p.id) + '" aria-label="Type d’entrée" placeholder="Ex. Entrée, Étudiant, Table VIP" data-cf="p.libelle" data-ci="' + ci + '" data-pi="' + pi + '" value="' + esc(p.libelle) + '"></td>' +
+    '<td><select class="featsel" style="margin:0" aria-label="Compte" data-cf="p.compte" data-ci="' + ci + '" data-pi="' + pi + '"><option value="personne"' + (p.compte !== 'table' ? ' selected' : '') + '>1 personne</option><option value="table"' + (p.compte === 'table' ? ' selected' : '') + '>1 table</option></select></td>' +
+    '<td class="r"><input type="text" inputmode="decimal" class="price num" id="prix-' + esc(p.id) + '" aria-label="Prix en euros" data-cf="p.prix" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.prix) ? '' : String(p.prix).replace('.', ',')) + '"></td>' +
+    '<td class="c"><input type="checkbox" aria-label="Visible en caisse" data-cf="p.actif" data-ci="' + ci + '" data-pi="' + pi + '"' + (p.actif ? ' checked' : '') + '></td>' +
+    '<td class="r ord"><button data-c="pUp" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Monter"' + (pi ? '' : ' disabled') + '>↑</button><button data-c="pDown" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Descendre"' + (pi < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="pDel" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Supprimer">✕</button></td></tr>';
+}
+function vEntreesEd() {
+  var d = CAT.data, l = [];
+  d.categories.forEach(function (k, ci) { if (k.entrees === true) l.push([k, ci]); });
+  var h = '<section><h3>Entrées</h3><p class="lead">Types d’entrée vendus sur la caisse (tuile <strong>Entrées</strong> de la page d’accueil) et leur prix. Chaque type compte une personne ou une table ; une entrée à 0 € compte un invité. Ils sont publiés avec le catalogue (bouton Publier ci-dessus).</p>' +
+    (FEAT('preventes') ? '<p class="hint">Préventes : format des QR codes et liste des billets vendus dans Gestion d’événement › Préventes.</p>' : '') + '</section>';
+  if (!l.length) return h + '<section><p class="empty">Aucun type d’entrée pour l’instant.</p><button class="btn" data-c="entInit">+ Ajouter un type d’entrée</button></section>';
+  return h + l.map(function (x) {
+    var k = x[0], ci = x[1];
+    return '<section class="catsec' + (k.actif ? '' : ' off') + '">' + (l.length > 1 ? '<div class="cathead"><input type="text" class="cname" aria-label="Nom du groupe d’entrées" data-cf="c.nom" data-ci="' + ci + '" value="' + esc(k.nom) + '"></div>' : '') +
+      '<div class="scroll"><table class="ptab"><thead><tr><th>Type d’entrée</th><th>Compte</th><th class="r">Prix (€)</th><th class="c">Visible</th><th></th></tr></thead><tbody>' +
+      (k.produits.map(function (p, pi) { return entRow(k, ci, p, pi, k.produits.length); }).join('') || '<tr><td colspan="5" class="empty">Aucun type d’entrée.</td></tr>') + '</tbody></table></div>' +
+      '<button class="btn" data-c="pAdd" data-ci="' + ci + '">+ Ajouter un type d’entrée</button></section>';
+  }).join('');
+}
+function entInit(d) {
+  var t = {}; d.categories.forEach(function (x) { t[x.id] = 1; });
+  var cid = t.entrees ? uid('entrees', t) : 'entrees', pid = uid('entree-', allProductIds());
+  d.categories.unshift({ id: cid, nom: 'Entrées', ordre: 0, actif: true, entrees: true, prefixe: false, produits: [{ id: pid, libelle: 'Entrée', prix: NaN, ordre: 1, actif: true, compte: 'personne' }] });
+  return pid;
+}
+
 function catInput(el) {
   var f = el.getAttribute('data-cf'), ci = +el.getAttribute('data-ci'), pi = +el.getAttribute('data-pi'), i = +el.getAttribute('data-i'), d = CAT.data, val = el.type === 'checkbox' ? el.checked : el.value;
   if (soJetInput(f, el, d)) { catSoftRefresh(); return; }
@@ -4587,7 +4621,7 @@ function vFeatures() {
     '<div class="featgrid">' + FEATURES.map(function (g) {
       return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.filter(function (it) { return it.id !== 'soiree'; }).map(function (it) {
         var own = it.id === 'stock' || it.id === 'stockEvenement' ? featOn(cfg.f, it.id) : featOwnIn(cfg.f, it.id), dep = featDep(cfg.f, it), eff = featOn(cfg.f, it.id);
-        var extra = it.id === 'entrees' && own ? '<p class="hint" style="margin:0">Sur la caisse : bouton « Caisse des entrées » sur la page d’accueil, pour les catégories où « Entrées » est coché (Gestion d’événement › Catalogue).</p>' : it.id === 'apresMinuit' && own ? vJourDebut(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
+        var extra = it.id === 'entrees' && own ? '<p class="hint" style="margin:0">Types d’entrée et prix : Gestion d’événement › Entrées. Sur la caisse : tuile « Entrées » sur la page d’accueil.</p>' : it.id === 'apresMinuit' && own ? vJourDebut(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
         return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="feat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' +
           (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">' + featDepTxt(it, (typeof f !== 'undefined' && f) || cfg.f) + '</small>' : own && !eff && it.id === 'raccourci' ? '<small class="warnt">Choisissez l’article.</small>' : '') + '</span></label>' + (extra ? '<div style="padding:0 0 8px 30px">' + extra + '</div>' : '');
       }).join('') + '</div>';

@@ -1,4 +1,4 @@
-/* caisse · caisse · v37 — code commun à tous les amis */
+/* caisse · caisse · v38 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -587,7 +587,7 @@ function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 
 function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
 function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
 
-var APP_VERSION = 'v37'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v38'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -3504,7 +3504,7 @@ function vHomeTiles(opened) {
   var hint = '';
   if (CATALOGUE && FEAT('entrees')) {
     if (entCats().length) { var n = entreesToday(), pv = FEAT('preventes') ? pvToday() : 0; h += homeTile('openEnt', 'Entrées', 'Caisse des entrées', n + ' entrée' + (n > 1 ? 's' : '') + ' aujourd’hui' + (FEAT('preventes') ? ' · ' + pv + ' en prévente' : ''), 'hent'); }
-    else hint = '<div class="sub" style="max-width:520px;text-align:center">Entrées activées, mais aucune catégorie « Entrées » dans le catalogue : dans l’Admin, Gestion d’événement › Catalogue, cochez « Entrées » sur la catégorie des entrées puis publiez.</div>';
+    else hint = '<div class="sub" style="max-width:520px;text-align:center">Entrées activées, mais aucun type d\u2019entrée publié : ajoutez-les dans l\u2019Admin, Gestion d\u2019événement › Entrées, puis publiez.</div>';
   }
   return '<div class="htiles">' + h + '</div>' + hint;
 }
