@@ -1,4 +1,4 @@
-/* caisse · caisse · v35 — code commun à tous les amis */
+/* caisse · caisse · v36 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -193,15 +193,16 @@ var FEATURES = [
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
     { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
-    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Article offert automatiquement sur un stand (ex. 1 par vente, 50 au total), réglé dans Gestion d’événement › Offres.', off: true } ] },
+    { id: 'offres', nom: 'Offres (remises automatiques)', desc: 'Remise en % ou en € sur un article ou une catégorie, dans un stand ou dans tous les stands (ex. −20 % sur les couronnes, 50 pièces au total), réglée dans Gestion d’événement › Offres.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
     { id: 'commandesStock', nom: 'Commandes retirées du stock', desc: 'Une commande en livraison est retirée du stand de stockage, une commande en retrait du stand choisi (dès son enregistrement).', req: 'commandes' },
     { id: 'livraison', nom: 'Livraison à domicile', desc: 'Bouton Livraison sur la caisse avec nom, adresse et téléphone, ticket vendeur ; aussi après coup depuis l’Historique ; onglet Livraisons de l’Admin (à livrer / livrée, liste pour le livreur).' },
-    { id: 'facture', nom: 'Gestion des factures', desc: 'Bouton « À facturer » sur la caisse (payé ou non), encaissement plus tard ; onglet Factures de l’Admin (établie, payée par virement).' } ] },
+    { id: 'facture', nom: 'Gestion des factures', desc: 'Bouton « À facturer » sur la caisse (payé ou non), encaissement plus tard ; onglet Factures de l’Admin (établie, payée par virement). Informations demandées au client : Paramètres › Factures.' } ] },
   { id: 'paiement', nom: 'Paiement', items: [
-    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
+    { id: 'cash', nom: 'Cash', desc: 'Paiement en espèces (rendu de monnaie). Coupé : paiement par Bancontact uniquement.' },
+    { id: 'bancontact', nom: 'Bancontact', desc: 'Paiement par carte (terminal Bancontact).' },
     { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
   { id: 'historique', nom: 'Historique sur la tablette', items: [
     { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
@@ -211,9 +212,10 @@ var FEATURES = [
     { id: 'tiroir', nom: 'Tiroir-caisse', desc: 'Ouverture à l’encaissement, ouverture sans vente avec motif, journal.', req: 'imprimante' } ] },
   { id: 'caisse', nom: 'Caisse du jour', items: [
     { id: 'fond', nom: 'Gestion de caisse', desc: 'Fond de caisse demandé à l’ouverture, retraits et ajouts d’argent, décompte final (au total ou en billets et pièces, avec l’écart) ; onglet Caisse de l’Admin.' },
-    { id: 'apresMinuit', nom: 'Journée jusqu’à 6 h du matin', desc: 'Pour les soirées : les ventes entre minuit et 6 h comptent dans la journée de la veille (fichier des ventes, caisse du jour, bilan).', off: true } ] },
+    { id: 'apresMinuit', nom: 'Journée de vente personnalisée', desc: 'Coupé : une journée va de minuit à minuit. Actif : la journée commence et se termine à l’heure choisie ci-dessous (ex. 6 h pour une soirée : les ventes de la nuit comptent dans la veille).', off: true } ] },
   { id: 'stock', nom: 'Stock', items: [
-    { id: 'stock', nom: 'Gestion du stock', desc: 'Onglet Stock de l’Admin. Choisissez le type de stock ci-dessous.' },
+    { id: 'stock', nom: 'Stock général partagé par les stands', desc: 'Livraisons au lieu de stockage (stand ou réserve), transferts vers les stands, restant par stand (onglet Stock).' },
+    { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas (onglet Comptage du stock).', off: true },
     { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: 'Stock général partagé par les stands seulement.', req: 'stock' },
     { id: 'reception', nom: 'Réception de stock sur la tablette', desc: 'Articles venus d’un autre stand (stock général partagé par les stands).', req: 'stock' },
     { id: 'restantTuiles', nom: 'Restant affiché sur les tuiles', desc: 'Stock général partagé par les stands seulement.', req: 'stock' } ] },
@@ -223,7 +225,8 @@ var FEATURES = [
   { id: 'suivi', nom: 'Suivi des ventes', items: [
     { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' } ] },
   { id: 'entrees', nom: 'Entrées et préventes', items: [
-    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] }
+    { id: 'entrees', nom: 'Entrées', desc: 'Catégories « Entrées » dans le catalogue : leurs articles comptent des personnes ou des tables (compteur et bilan des entrées).', off: true },
+    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', req: 'entrees', off: true } ] }
 ];
 /* Fonctionnalités de la Caisse Soirée (app de type soirée) */
 /* v34 : plus d'écran Soirée (ses fonctionnalités sont celles de la Caisse) */
@@ -245,11 +248,13 @@ function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut
 var FEAT_ALIAS = { mouvements: 'fond', decompte: 'fond', gestionLivraisons: 'livraison' }, FEAT_TOUJOURS = { historiqueAdmin: 1 };
 function stockOwn(f) { return featOwnIn(f, 'stock') || (f && f.stockEvenement === true); }
 function stockMode(f) { var m = featCfg().stockMode; if (m === 'stands' || m === 'comptage') return m; return f && f.stockEvenement === true && f.stock === false ? 'comptage' : 'stands'; }
-function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
+function stockMigre(c) { if (c.stockMode) { var f = c.f || (c.f = {}), se = featOn(f, 'stockEvenement'), st = featOn(f, 'stock'); f.stockEvenement = se; f.stock = st; delete c.stockMode; } return c; }
+function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; if (id === 'entrees' && f && f.entrees == null && f.preventes === true) return true; /* v36 : réglage d'avant (préventes actives) → entrées actives */ var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
 function featOn(f, id) {
   id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true;
-  if (id === 'stock') return stockOwn(f) && stockMode(f) === 'stands';
-  if (id === 'stockEvenement') return stockOwn(f) && stockMode(f) === 'comptage';
+  if (id === 'stock') return featOwnIn(f, 'stock') && featCfg().stockMode !== 'comptage';
+  if (id === 'stockEvenement') return featOwnIn(f, 'stockEvenement') || (featCfg().stockMode === 'comptage' && featOwnIn(f, 'stock')); // v35 : ancien choix « compté tous les jours »
+  if ((id === 'mixte' || id === 'tiroir' || id === 'fond') && !featOn(f, 'cash')) return false; // v36 : sans cash, ni paiement mixte, ni tiroir, ni gestion de caisse
   var d = FEAT_DEF[id]; if (!featOwnIn(f, id)) return false;
   if (d && d.req && !featOn(f, d.req)) return false;
   if (id === 'raccourci' && !featCfg().raccourciId) return false;
@@ -266,11 +271,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -559,7 +564,30 @@ function pvParseList(txt, cfg) {
   return { billets: out, n: Object.keys(out).length };
 }
 
-var APP_VERSION = 'v35'; // à monter en même temps que le cache de sw.js
+/* ---------- v36 : heure de début de la journée de vente, champs demandés pour une facture ---------- */
+function jourDebut(c) { c = c || featCfg(); var h = Math.round(+c.jourDebut); return h >= 0 && h <= 23 ? h : 6; }
+function jourCoupure() { return FEAT('apresMinuit') ? jourDebut() : 0; } // heure à laquelle la journée commence (0 = minuit)
+var FAC_TYPES = [['texte', 'Texte'], ['adresse', 'Adresse'], ['email', 'E-mail'], ['tel', 'Téléphone'], ['tva', 'N° de TVA'], ['nombre', 'Nombre'], ['date', 'Date']];
+var FAC_DEF = [{ id: 'societe', titre: 'Nom de la société', type: 'texte', oblig: true }, { id: 'adresse', titre: 'Adresse de la société', type: 'adresse', oblig: true },
+  { id: 'tva', titre: 'Numéro de TVA', type: 'tva', oblig: true }, { id: 'email', titre: 'Adresse e-mail', type: 'email', oblig: true }];
+function facChamps(c) { c = c || featCfg(); var l = Array.isArray(c.facChamps) && c.facChamps.length ? c.facChamps : FAC_DEF; return l.filter(function (x) { return x && x.id && x.titre; }); }
+function facCheck(type, v) {
+  v = String(v || '').trim(); if (!v) return '';
+  if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'adresse e-mail non valide';
+  if (type === 'tel' && (v.replace(/\D/g, '').length < 8)) return 'numéro de téléphone trop court';
+  if (type === 'tva' && !/^[A-Za-z]{2}[\s.]?[0-9A-Za-z][0-9A-Za-z.\s]{5,}$/.test(v)) return 'numéro de TVA non valide (ex. BE 0123.456.789)';
+  if (type === 'nombre' && isNaN(+v.replace(',', '.'))) return 'nombre attendu';
+  return '';
+}
+/* Option grisée : dépend d'une autre coupée (v36 : paiement mixte, tiroir et gestion de caisse dépendent aussi du cash) */
+function featDep(f, it) { return !!((it.req && !featOn(f, it.req)) || ((it.id === 'mixte' || it.id === 'tiroir' || it.id === 'fond') && !featOn(f, 'cash'))); }
+/* Offres v36 : prix d'une pièce en offre. remise { type: 'pourcent' | 'euro', valeur } ; ancienne offre sans remise = offerte (0 €) */
+function ofRemise(o) { var r = o && o.remise; if (!r || !(+r.valeur > 0)) return { type: 'pourcent', valeur: 100 }; return { type: r.type === 'euro' ? 'euro' : 'pourcent', valeur: +r.valeur }; }
+function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 'euro' ? p - r.valeur : p * (1 - Math.min(100, r.valeur) / 100); return Math.max(0, Math.round(p * 100) / 100); }
+function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
+function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
+
+var APP_VERSION = 'v36'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -702,9 +730,9 @@ function normalizeCatalogue(c) {
       if (typeof p.prix !== 'number' || p.prix < 0) throw new Error('Prix invalide pour « ' + p.libelle + ' ».');
       if (ids[p.id]) throw new Error('Identifiant de produit en double : ' + p.id);
       ids[p.id] = true;
-      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix, entree: k.entrees === true ? (p.compte === 'table' ? 'table' : 'personne') : null };
+      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix, entree: FEAT('entrees') && k.entrees === true ? (p.compte === 'table' ? 'table' : 'personne') : null };
     });
-    return { id: String(k.id), nom: String(k.nom), prefixe: FEAT('prefixe') && k.prefixe !== false, barre: barre, entrees: k.entrees === true, produits: prods };
+    return { id: String(k.id), nom: String(k.nom), prefixe: FEAT('prefixe') && k.prefixe !== false, barre: barre, entrees: FEAT('entrees') && k.entrees === true, produits: prods };
   }).filter(function (k) { return k.produits.length; });
   var ac = barAutoCat(bar); if (ac) cats.unshift(ac);
   if (!pdv.length) throw new Error('Aucun point de vente actif.');
@@ -775,7 +803,7 @@ function lineTotal(l) { return applyDisc(l.price * (l.qty - (l._free || 0)), l.d
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
 function total() { return applyDisc(up5(subtotal()), S.ticketDisc); }
 function payTotal() { return S.cmdPay ? S.cmdPay.reste : total(); }
-function today() { var d = new Date(); if (typeof FEAT === 'function' && FEAT('apresMinuit') && d.getHours() < 6) d.setDate(d.getDate() - 1); return isoDate(d); } // v33 : option « Journée jusqu’à 6 h du matin »
+function today() { var d = new Date(); if (typeof FEAT === 'function' && FEAT('apresMinuit') && d.getHours() < jourCoupure()) d.setDate(d.getDate() - 1); return isoDate(d); } // v33 : option « Journée jusqu’à 6 h du matin »
 function validSales(list) { return (list || []).filter(function (v) { return !v.annulation; }); }
 function salesOf(date) { return S.days[date || today()] || []; }
 function placeOf(date) {
@@ -1996,8 +2024,9 @@ function ticketXml(v, opts) {
     nb += l.quantite;
     var brut = r2(l.prixUnitaire * l.quantite);
     if (l.offre) {
-      if (l.quantite === 1) t(tkLine(l.libelle, '0,00')); else { tkWrap(l.libelle).forEach(function (s) { t(s); }); t(tkLine('   ' + l.quantite + ' x 0,00', '0,00')); }
-      st('font="font_b"'); t('   Offert (valeur ' + tkMoney((Number(l.offre.prixNormal) || 0) * l.quantite) + ' EUR)'); st('font="font_a"');
+      var opu = +l.prixUnitaire || 0, otot = tkMoney(opu * l.quantite);
+      if (l.quantite === 1) t(tkLine(l.libelle, otot)); else { tkWrap(l.libelle).forEach(function (s) { t(s); }); t(tkLine('   ' + l.quantite + ' x ' + tkMoney(opu), otot)); }
+      st('font="font_b"'); t(opu > 0 ? '   Remise offre ' + tkMoney(((Number(l.offre.prixNormal) || 0) - opu) * l.quantite) + ' EUR' : '   Offert (valeur ' + tkMoney((Number(l.offre.prixNormal) || 0) * l.quantite) + ' EUR)'); st('font="font_a"');
       return;
     }
     if (l.totalCases || l.totalJetons) { t(tkLine(l.quantite + ' x ' + l.libelle, barLineText(l))); return; }
@@ -2449,8 +2478,8 @@ var A = {
       lignes: (function () { var out = []; S.cart.forEach(function (l) {
         var free = l._free || 0, paid = l.qty - free, o = l._offre;
         if (paid > 0) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: l.name, articleLibre: !l.produitId, prixUnitaire: r2(l.price), quantite: paid, remise: jsonDisc(l.disc), total: r2(lineTotal(l)) }); if (l.bar) barLine(out[out.length - 1], l); if (l.entree) out[out.length - 1].entree = l.entree;
-        if (free > 0 && o) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: o.libelle || l.name + ' (offerte)', articleLibre: false, prixUnitaire: 0, quantite: free, remise: null, total: 0,
-          offre: { id: o.id, libelle: o.libelle || '', prixNormal: r2(o.prixNormal != null && isFinite(Number(o.prixNormal)) ? Number(o.prixNormal) : l.price) } });
+        if (free > 0 && o) out.push({ produitId: l.produitId, categorie: l.categorie, libelle: o.categorieId ? l.name + ' · ' + (o.libelle || 'offre') : o.libelle || l.name + ' (offerte)', articleLibre: false, prixUnitaire: ofPrice(o, l.price), quantite: free, remise: null, total: r2(ofPrice(o, l.price) * free),
+          offre: { id: o.id, libelle: o.libelle || '', prixNormal: r2(l.price), remise: ofRemise(o) } });
       }); return out; })(),
       sousTotal: r2(up5(subtotal())), remiseTicket: jsonDisc(S.ticketDisc), total: r2(t), paiement: pay
     });
@@ -2695,7 +2724,7 @@ function vShortcut() {
   var p = shortcutProduct();
   if (!p) return '<button class="free" data-a="openFree">+ Article libre</button>';
   var o = offerFor(p.id), on = o && offerLeft(o) > 0;
-  return '<button class="free short" data-a="add" data-v="' + esc(p.id) + '">' + PLUS + '<span>' + esc(p.libelle) + '</span>' + (on ? '<span class="ofrs">offerte</span>' : '') + '</button>';
+  return '<button class="free short" data-a="add" data-v="' + esc(p.id) + '">' + PLUS + '<span>' + esc(p.libelle) + '</span>' + (on ? '<span class="ofrs">' + esc(ofGratuit(o) ? 'offerte' : ofRemTxt(o)) + '</span>' : '') + '</button>';
 }
 function vCaisse() {
   var CATS = visibleCats();
@@ -2706,7 +2735,7 @@ function vCaisse() {
     (CATS.length ? '' : '<div class="emptycat">Aucun article dans le catalogue. Ajoutez-les dans l\u2019app Admin (Gestion d\u2019événement › Catalogue), ou utilisez « + Article libre ».' + '</div>') +
     (cat.entrees && FEAT('preventes') ? '<button class="prod pvtile" data-a="scanQ"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">Scanner une prévente</span><span class="s">' + entreesToday() + ' entrée' + (entreesToday() > 1 ? 's' : '') + ' aujourd’hui · ' + pvToday() + ' en prévente</span></div><span class="p">QR</span></button>' : '') +
     (function () { var st = stockOfPlace(); return cat.produits.map(function (p) {
-      var ph = themePhoto(p.id), cc = themeCatStyle(cat.id); return '<button class="prod' + (ph ? ' ph' : '') + '" data-a="add" data-v="' + p.id + '"' + (cc ? ' style="border-top:5px solid ' + cc + '"' : '') + '>' + (ph ? '<img class="pph" src="' + ph + '" alt="">' : '') + '<div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div>' + vRest(st, p.id) + (function () { var o = offerFor(p.id); if (!o) return ''; var lf = offerLeft(o); return '<span class="ofrt' + (lf > 0 ? '' : ' fin') + '">' + (lf === Infinity ? 'offerte' : lf > 0 ? lf + ' à offrir' : 'offre terminée') + '</span>'; })() + '<span class="p' + (p.bar ? ' jp' : '') + '">' + (p.bar ? barChips(p.bar) : money(p.prix)) + '</span></button>';
+      var ph = themePhoto(p.id), cc = themeCatStyle(cat.id); return '<button class="prod' + (ph ? ' ph' : '') + '" data-a="add" data-v="' + p.id + '"' + (cc ? ' style="border-top:5px solid ' + cc + '"' : '') + '>' + (ph ? '<img class="pph" src="' + ph + '" alt="">' : '') + '<div style="display:flex;flex-direction:column;gap:2px"><span class="m">' + esc(p.libelle) + '</span><span class="s">' + esc(cat.nom) + '</span></div>' + vRest(st, p.id) + (function () { var o = offerFor(p.id); if (!o) return ''; var lf = offerLeft(o); return '<span class="ofrt' + (lf > 0 ? '' : ' fin') + '">' + esc(ofTileTxt(o, lf)) + '</span>'; })() + '<span class="p' + (p.bar ? ' jp' : '') + '">' + (p.bar ? barChips(p.bar) : money(p.prix)) + '</span></button>';
     }).join(''); })() + (cat.auto ? '<button class="prod budtile" data-a="barBud"><div style="display:flex;flex-direction:column;gap:2px"><span class="m">Budget du client…</span><span class="s">Montant en € → ' + (BAR().mode === 'cases' ? 'cartes et cases' : 'jetons') + '</span></div><span class="p">€</span></button>' : '') + '</div></div>';
 
   if (PHONE && S.cart.length && !S.cartOpen) {
@@ -2721,7 +2750,7 @@ function vCaisse() {
       (l.disc ? '<span class="d">Remise ' + discText(l.disc) + '</span>' : '') + (FEAT('remiseLigne') ? '</button>' : '</div>') +
       '<div class="qty"><button data-a="dec" data-v="' + i + '" aria-label="Retirer un">−</button><span>' + l.qty + '</span><button data-a="inc" data-v="' + i + '" aria-label="Ajouter un"' + (isDeliveryId(l.produitId) ? ' disabled' : '') + '>+</button></div>' +
       '<span class="t">' + (l.bar ? barText(barMul(l.bar, l.qty)) : money(lineTotal(l))) + '</span></div>' +
-      (l._free ? '<div class="line ofl"><div class="info"><span class="n">' + esc(l._offre.libelle || 'Offert') + '</span><span class="u">' + l._free + ' offerte' + (l._free > 1 ? 's' : '') + ' · valeur ' + money((l._offre.prixNormal != null ? Number(l._offre.prixNormal) : l.price) * l._free) + '</span></div><span class="t">0,00 €</span></div>' : '');
+      (l._free ? '<div class="line ofl"><div class="info"><span class="n">' + esc(l._offre.categorieId ? l.name + ' · ' + (l._offre.libelle || 'offre') : l._offre.libelle || 'Offert') + '</span><span class="u">' + esc(ofCartTxt(l)) + '</span></div><span class="t">' + money(ofFreeTot(l)) + '</span></div>' : '');
   });
   html += '</div><div class="cart-f">' +
     '<div class="row" style="font-size:16px;color:var(--muted)"><span>Sous-total</span><span>' + money(up5(subtotal())) + '</span></div>' +
@@ -2765,7 +2794,7 @@ function vHist() {
       (!an && !v.venteLiee ? (function () { var ld = linkedDelivery(v.id); return ld ? '<span class="link">Livraison ajoutée' + (ld.date !== day ? ' le ' + frDate(ld.date).slice(0, 5) : '') + ' à ' + ld.v.horodatage.slice(11, 16) + ' (vente n° ' + esc(saleNum(ld.v.id)) + ')</span>' : ''; })() : '') +
       (v.commande ? '<span class="link">Commande n° ' + esc(cmdNum(v.commande.numero)) + ' · déjà payé ' + money(v.commande.dejaPaye || 0) + '</span>' : '') +
       (v.livraison ? '<span class="link">Livraison : ' + esc(v.livraison.nom) + ' · ' + esc(v.livraison.adresse) + ' · ' + esc(v.livraison.telephone) + '</span>' : '') +
-      (v.facture ? '<span class="link">Facture : ' + esc(v.facture.societe) + ' · TVA ' + esc(v.facture.tva) + (v.facture.paiement ? ' · payée le ' + frDate(v.facture.paiement.horodatage).slice(0, 5) : '') + '</span>' : '') +
+      (v.facture ? '<span class="link">Facture : ' + esc(v.facture.societe) + (v.facture.tva ? ' · TVA ' + esc(v.facture.tva) : '') + (v.facture.paiement ? ' · payée le ' + frDate(v.facture.paiement.horodatage).slice(0, 5) : '') + '</span>' : '') +
       (an ? '<span class="annul">Annulée à ' + an.horodatage.slice(11, 16) + (an.horodatage.slice(0, 10) !== day ? ' le ' + frDate(an.horodatage) : '') + (an.motif ? ' · ' + esc(an.motif) : '') + '</span>' : '') +
       '</div><span class="pm">' + pay + '</span><span class="tt">' + money(v.total) + '</span>' +
       '<span class="act">' + (an ? '' : (prConfigured() ? '<button class="btn" data-a="reprint" data-v="' + esc(day + '|' + v.id) + '"' + (S.prBusy ? ' disabled' : '') + '>Ticket</button>' : '') +
@@ -3194,7 +3223,7 @@ var FEAT_ACTIONS = {
   reprint: 'imprimante', tkPrev: 'imprimante', tkPrint: 'imprimante', ticketYes: 'imprimante', drawerAsk: 'tiroir', prDrawerTest: 'tiroir',
   cxOpen: 'fond', fondOpen: 'fond', cxMvOpen: 'mouvements', cptOpen: 'decompte',
   stkShow: 'stockTablette', stkOpen: 'stockTablette', rcOpen: 'reception', rcAsk: 'reception', ghSend: 'envoiAuto', facOpen: 'facture', discAsk: 'codePatron', toggleTheme: function () { return false; },
-  mode: function (v) { return v === 'bc' ? FEAT('bancontact') : v === 'mix' ? FEAT('mixte') : true; }
+  mode: function (v) { return v === 'bc' ? FEAT('bancontact') : v === 'mix' ? FEAT('mixte') : v === 'cash' ? FEAT('cash') : true; }
 };
 function featPrune(root) {
   root.querySelectorAll('[data-a]').forEach(function (el) {
@@ -3358,6 +3387,102 @@ Object.assign(A, {
   scanSetN: function (n) { if (S.scan) S.scan.n = +n; },
   scanOk: function () { var s = S.scan; if (s && s.state === 'count') pvRecord(s.code, s.anomalie, s.n); }
 });
+
+/* =============== v36 : offres (tous les stands, article ou catégorie, remise % ou €), paiement sans cash, champs de facture =============== */
+function catIdOfPid(pid) { var r = null; if (CATALOGUE && pid) CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) r = k.id; }); }); return r; }
+function offMatch(o, pid) { return !!pid && (o.categorieId ? catIdOfPid(pid) === o.categorieId : o.produitId === pid); }
+function activeOffers() {
+  if (!OFC || !S.placeId) return [];
+  var t = today();
+  return OFC.offres.filter(function (o) {
+    return o && typeof o === 'object' && o.actif === true && o.id && (o.produitId || o.categorieId) && o.pdv && (o.pdv.id === S.placeId || o.pdv.id === '_all') &&
+      (!o.du || t >= o.du) && (!o.au || t <= o.au);
+  });
+}
+function applyOffers() {
+  S.cart.forEach(function (l) { l._free = 0; l._offre = null; });
+  if (S.after) return;
+  activeOffers().forEach(function (o) {
+    var mx = ofNum(o.maxParVente), avail = Math.min(offerLeft(o), mx == null ? Infinity : mx);
+    S.cart.forEach(function (l) {
+      if (avail <= 0 || l._offre || l.bar || !offMatch(o, l.produitId)) return;
+      var n = Math.min(l.qty, avail); if (n > 0) { l._free = n; l._offre = o; avail -= n; }
+    });
+  });
+}
+function offerFor(pid) { return activeOffers().filter(function (o) { return offMatch(o, pid); })[0] || null; }
+function offerTxt(o) { var left = offerLeft(o), g = ofGratuit(o); return left === Infinity ? 'Offre en cours' + (g ? '' : ' (' + ofRemTxt(o) + ')') : left > 0 ? 'Offre : ' + left + (g ? ' offerte' + (left > 1 ? 's' : '') : ' en promo') + ' restante' + (left > 1 ? 's' : '') : 'Offre terminée'; }
+function ofTileTxt(o, lf) { var g = ofGratuit(o); return lf === Infinity ? (g ? 'offerte' : ofRemTxt(o)) : lf > 0 ? lf + (g ? ' à offrir' : ' en promo ' + ofRemTxt(o)) : 'offre terminée'; }
+function ofCartTxt(l) {
+  var o = l._offre, n = l._free;
+  return ofGratuit(o) ? n + ' offerte' + (n > 1 ? 's' : '') + ' · valeur ' + money(l.price * n) : n + ' × ' + money(ofPrice(o, l.price)) + ' au lieu de ' + money(l.price) + ' (' + ofRemTxt(o) + ')';
+}
+function ofFreeTot(l) { return l._free && l._offre ? ofPrice(l._offre, l.price) * l._free : 0; }
+function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l) + ofFreeTot(l); }, 0); }
+
+/* Paiement : un seul mode actif (cash ou Bancontact) → choisi d'office */
+(function () {
+  var op = A.openPay;
+  A.openPay = function () {
+    op.apply(this, arguments);
+    if (!S.payMode) { var m = [FEAT('cash') ? 'cash' : null, FEAT('bancontact') ? 'bc' : null].filter(Boolean); if (m.length === 1) S.payMode = m[0]; }
+  };
+})();
+
+/* Facture : champs choisis dans l'Admin (Paramètres › Factures) */
+function facVal(src, id) { if (!src) return ''; if (src[id] != null) return String(src[id]); var c = (src.champs || []).filter(function (x) { return x.id === id; })[0]; return c ? String(c.valeur || '') : ''; }
+function facErr(x) {
+  var l = facChamps();
+  for (var i = 0; i < l.length; i++) {
+    var ch = l[i], v = String((x && x[ch.id]) || '').trim();
+    if (ch.oblig && !v) return 'Indiquez « ' + ch.titre + ' ».';
+    var e = facCheck(ch.type, v); if (e) return ch.titre + ' : ' + e + '.';
+  }
+  return '';
+}
+function facValid(x) { return !!x && !facErr(x); }
+A.facOpen = function (ctx) {
+  var src = null, o = null;
+  if (ctx === 'cart') src = S.cartFac; else { o = findSale(ctx.split('|')[1]); if (!o) return; src = o.v.facture || null; }
+  S.facCtx = ctx; facChamps().forEach(function (ch) { S['fc:' + ch.id] = facVal(src, ch.id); });
+  S.fPaye = ctx === 'cart' ? (src ? src.payee : null) : null; S.facMsg = null; S.modal = 'fac';
+};
+A.facSave = function () {
+  var l = facChamps(), f = {}, champs = [];
+  l.forEach(function (ch) { var v = String(S['fc:' + ch.id] || '').trim().slice(0, ch.type === 'adresse' ? 200 : 120); f[ch.id] = v; champs.push({ id: ch.id, titre: ch.titre, valeur: v }); });
+  var e = facErr(f); if (e) { S.facMsg = e; return; }
+  f.champs = champs;
+  if (!f.societe) { var first = champs.filter(function (c) { return c.valeur; })[0]; f.societe = first ? first.valeur : ''; }
+  var ctx = S.facCtx;
+  if (ctx === 'cart') {
+    if (S.fPaye !== true && S.fPaye !== false) { S.facMsg = 'Indiquez si le client paie maintenant ou non.'; return; }
+    f.payee = S.fPaye; S.cartFac = f; S.modal = null; S.facCtx = null; return;
+  }
+  var o = findSale(ctx.split('|')[1]); if (!o) { S.modal = null; return; }
+  var old = o.v.facture;
+  o.v.facture = Object.assign({}, old || {}, f, { payee: old ? old.payee : true, horodatage: old ? old.horodatage : isoLocal(new Date()) });
+  if (old) o.v.facture.modifieeLe = isoLocal(new Date());
+  delete S.exported[o.date]; S.modal = null; S.facCtx = null;
+  if (persist()) toast('Données de facturation enregistrées');
+};
+function facInput(ch) {
+  var k = 'fc:' + ch.id, v = esc(S[k] || ''), lab = esc(ch.titre) + (ch.oblig ? ' *' : '');
+  var at = { texte: ' type="text"', adresse: ' type="text" placeholder="Rue, numéro, code postal, localité"', email: ' type="text" inputmode="email" autocapitalize="none" spellcheck="false"',
+    tel: ' type="text" inputmode="tel"', tva: ' type="text" placeholder="BE 0123.456.789" autocapitalize="characters"', nombre: ' type="text" inputmode="decimal"', date: ' type="date"' }[ch.type] || ' type="text"';
+  return '<label class="f">' + lab + '<input' + at + ' data-f="' + esc(k) + '" value="' + v + '" autocomplete="off"></label>';
+}
+function vFac() {
+  var cart = S.facCtx === 'cart', o = cart ? null : findSale((S.facCtx || '').split('|')[1]), l = facChamps();
+  return '<div class="overlay"><div class="modal" style="width:min(600px,96vw)" data-keep="fac"><h2>À facturer</h2>' +
+    '<div class="sub">Le patron établira la facture plus tard avec ces données.' + (o ? ' Vente n° ' + esc(saleNum(o.v.id)) + ' de ' + o.v.horodatage.slice(11, 16) + '.' : '') + (l.some(function (c) { return c.oblig; }) ? ' * obligatoire.' : '') + '</div>' +
+    l.map(facInput).join('') +
+    (cart ? '<div class="sub" style="font-weight:700">Le client paie-t-il maintenant ?</div><div class="grid2">' +
+      '<button class="choice' + (S.fPaye === true ? ' on' : '') + '" data-a="facPaye" data-v="1">Payé maintenant</button>' +
+      '<button class="choice' + (S.fPaye === false ? ' on' : '') + '" data-a="facPaye" data-v="0">Non payé (à facturer)</button></div>'
+      : '<div class="sub">' + (o && unpaid(o.v) ? 'Vente non payée : bouton <strong>Encaisser</strong> dans l’Historique si le client paie au stand.' : 'Vente déjà payée.') + '</div>') +
+    (S.facMsg ? '<div class="result ko" style="display:block;font-size:16px">' + esc(S.facMsg) + '</div>' : '') +
+    '<div class="actions">' + (cart && S.cartFac ? '<button class="btn btn-danger" data-a="facRemove">Retirer</button>' : '') + '<button class="btn" data-a="close">Retour</button><button class="btn btn-primary" data-a="facSave">Enregistrer</button></div></div></div>';
+}
 
 function render() {
   if (S.screen === 'pos') applyOffers();

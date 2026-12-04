@@ -1,4 +1,4 @@
-/* caisse · admin · v35 — code commun à tous les amis */
+/* caisse · admin · v36 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -193,15 +193,16 @@ var FEATURES = [
     { id: 'remiseTicket', nom: 'Remise sur le ticket', desc: 'Bouton « Remise ticket » dans le panier.' },
     { id: 'codePatron', nom: 'Remise ticket sécurisée', desc: 'Menu ⋮ › Remise ticket, après saisie d’un code à 4 chiffres. Le code se change dans Paramètres › Sécurité (1234 par défaut).', off: true },
     { id: 'arrondi', nom: 'Arrondi à 5 cents', desc: 'Le total est arrondi aux 5 cents supérieurs.' },
-    { id: 'offres', nom: 'Offres (articles offerts)', desc: 'Article offert automatiquement sur un stand (ex. 1 par vente, 50 au total), réglé dans Gestion d’événement › Offres.', off: true } ] },
+    { id: 'offres', nom: 'Offres (remises automatiques)', desc: 'Remise en % ou en € sur un article ou une catégorie, dans un stand ou dans tous les stands (ex. −20 % sur les couronnes, 50 pièces au total), réglée dans Gestion d’événement › Offres.', off: true } ] },
   { id: 'cmdliv', nom: 'Commandes, livraisons et factures', items: [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
     { id: 'commandesStock', nom: 'Commandes retirées du stock', desc: 'Une commande en livraison est retirée du stand de stockage, une commande en retrait du stand choisi (dès son enregistrement).', req: 'commandes' },
     { id: 'livraison', nom: 'Livraison à domicile', desc: 'Bouton Livraison sur la caisse avec nom, adresse et téléphone, ticket vendeur ; aussi après coup depuis l’Historique ; onglet Livraisons de l’Admin (à livrer / livrée, liste pour le livreur).' },
-    { id: 'facture', nom: 'Gestion des factures', desc: 'Bouton « À facturer » sur la caisse (payé ou non), encaissement plus tard ; onglet Factures de l’Admin (établie, payée par virement).' } ] },
+    { id: 'facture', nom: 'Gestion des factures', desc: 'Bouton « À facturer » sur la caisse (payé ou non), encaissement plus tard ; onglet Factures de l’Admin (établie, payée par virement). Informations demandées au client : Paramètres › Factures.' } ] },
   { id: 'paiement', nom: 'Paiement', items: [
-    { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
+    { id: 'cash', nom: 'Cash', desc: 'Paiement en espèces (rendu de monnaie). Coupé : paiement par Bancontact uniquement.' },
+    { id: 'bancontact', nom: 'Bancontact', desc: 'Paiement par carte (terminal Bancontact).' },
     { id: 'mixte', nom: 'Paiement mixte', desc: 'Une partie en cash, le reste en Bancontact.', req: 'bancontact' } ] },
   { id: 'historique', nom: 'Historique sur la tablette', items: [
     { id: 'annulation', nom: 'Annulation d’une vente', desc: 'Avec un motif, depuis l’Historique.' },
@@ -211,9 +212,10 @@ var FEATURES = [
     { id: 'tiroir', nom: 'Tiroir-caisse', desc: 'Ouverture à l’encaissement, ouverture sans vente avec motif, journal.', req: 'imprimante' } ] },
   { id: 'caisse', nom: 'Caisse du jour', items: [
     { id: 'fond', nom: 'Gestion de caisse', desc: 'Fond de caisse demandé à l’ouverture, retraits et ajouts d’argent, décompte final (au total ou en billets et pièces, avec l’écart) ; onglet Caisse de l’Admin.' },
-    { id: 'apresMinuit', nom: 'Journée jusqu’à 6 h du matin', desc: 'Pour les soirées : les ventes entre minuit et 6 h comptent dans la journée de la veille (fichier des ventes, caisse du jour, bilan).', off: true } ] },
+    { id: 'apresMinuit', nom: 'Journée de vente personnalisée', desc: 'Coupé : une journée va de minuit à minuit. Actif : la journée commence et se termine à l’heure choisie ci-dessous (ex. 6 h pour une soirée : les ventes de la nuit comptent dans la veille).', off: true } ] },
   { id: 'stock', nom: 'Stock', items: [
-    { id: 'stock', nom: 'Gestion du stock', desc: 'Onglet Stock de l’Admin. Choisissez le type de stock ci-dessous.' },
+    { id: 'stock', nom: 'Stock général partagé par les stands', desc: 'Livraisons au lieu de stockage (stand ou réserve), transferts vers les stands, restant par stand (onglet Stock).' },
+    { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas (onglet Comptage du stock).', off: true },
     { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: 'Stock général partagé par les stands seulement.', req: 'stock' },
     { id: 'reception', nom: 'Réception de stock sur la tablette', desc: 'Articles venus d’un autre stand (stock général partagé par les stands).', req: 'stock' },
     { id: 'restantTuiles', nom: 'Restant affiché sur les tuiles', desc: 'Stock général partagé par les stands seulement.', req: 'stock' } ] },
@@ -223,7 +225,8 @@ var FEATURES = [
   { id: 'suivi', nom: 'Suivi des ventes', items: [
     { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' } ] },
   { id: 'entrees', nom: 'Entrées et préventes', items: [
-    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] }
+    { id: 'entrees', nom: 'Entrées', desc: 'Catégories « Entrées » dans le catalogue : leurs articles comptent des personnes ou des tables (compteur et bilan des entrées).', off: true },
+    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', req: 'entrees', off: true } ] }
 ];
 /* Fonctionnalités de la Caisse Soirée (app de type soirée) */
 /* v34 : plus d'écran Soirée (ses fonctionnalités sont celles de la Caisse) */
@@ -245,11 +248,13 @@ function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut
 var FEAT_ALIAS = { mouvements: 'fond', decompte: 'fond', gestionLivraisons: 'livraison' }, FEAT_TOUJOURS = { historiqueAdmin: 1 };
 function stockOwn(f) { return featOwnIn(f, 'stock') || (f && f.stockEvenement === true); }
 function stockMode(f) { var m = featCfg().stockMode; if (m === 'stands' || m === 'comptage') return m; return f && f.stockEvenement === true && f.stock === false ? 'comptage' : 'stands'; }
-function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
+function stockMigre(c) { if (c.stockMode) { var f = c.f || (c.f = {}), se = featOn(f, 'stockEvenement'), st = featOn(f, 'stock'); f.stockEvenement = se; f.stock = st; delete c.stockMode; } return c; }
+function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; if (id === 'entrees' && f && f.entrees == null && f.preventes === true) return true; /* v36 : réglage d'avant (préventes actives) → entrées actives */ var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
 function featOn(f, id) {
   id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true;
-  if (id === 'stock') return stockOwn(f) && stockMode(f) === 'stands';
-  if (id === 'stockEvenement') return stockOwn(f) && stockMode(f) === 'comptage';
+  if (id === 'stock') return featOwnIn(f, 'stock') && featCfg().stockMode !== 'comptage';
+  if (id === 'stockEvenement') return featOwnIn(f, 'stockEvenement') || (featCfg().stockMode === 'comptage' && featOwnIn(f, 'stock')); // v35 : ancien choix « compté tous les jours »
+  if ((id === 'mixte' || id === 'tiroir' || id === 'fond') && !featOn(f, 'cash')) return false; // v36 : sans cash, ni paiement mixte, ni tiroir, ni gestion de caisse
   var d = FEAT_DEF[id]; if (!featOwnIn(f, id)) return false;
   if (d && d.req && !featOn(f, d.req)) return false;
   if (id === 'raccourci' && !featCfg().raccourciId) return false;
@@ -266,11 +271,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -559,6 +564,29 @@ function pvParseList(txt, cfg) {
   return { billets: out, n: Object.keys(out).length };
 }
 
+/* ---------- v36 : heure de début de la journée de vente, champs demandés pour une facture ---------- */
+function jourDebut(c) { c = c || featCfg(); var h = Math.round(+c.jourDebut); return h >= 0 && h <= 23 ? h : 6; }
+function jourCoupure() { return FEAT('apresMinuit') ? jourDebut() : 0; } // heure à laquelle la journée commence (0 = minuit)
+var FAC_TYPES = [['texte', 'Texte'], ['adresse', 'Adresse'], ['email', 'E-mail'], ['tel', 'Téléphone'], ['tva', 'N° de TVA'], ['nombre', 'Nombre'], ['date', 'Date']];
+var FAC_DEF = [{ id: 'societe', titre: 'Nom de la société', type: 'texte', oblig: true }, { id: 'adresse', titre: 'Adresse de la société', type: 'adresse', oblig: true },
+  { id: 'tva', titre: 'Numéro de TVA', type: 'tva', oblig: true }, { id: 'email', titre: 'Adresse e-mail', type: 'email', oblig: true }];
+function facChamps(c) { c = c || featCfg(); var l = Array.isArray(c.facChamps) && c.facChamps.length ? c.facChamps : FAC_DEF; return l.filter(function (x) { return x && x.id && x.titre; }); }
+function facCheck(type, v) {
+  v = String(v || '').trim(); if (!v) return '';
+  if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'adresse e-mail non valide';
+  if (type === 'tel' && (v.replace(/\D/g, '').length < 8)) return 'numéro de téléphone trop court';
+  if (type === 'tva' && !/^[A-Za-z]{2}[\s.]?[0-9A-Za-z][0-9A-Za-z.\s]{5,}$/.test(v)) return 'numéro de TVA non valide (ex. BE 0123.456.789)';
+  if (type === 'nombre' && isNaN(+v.replace(',', '.'))) return 'nombre attendu';
+  return '';
+}
+/* Option grisée : dépend d'une autre coupée (v36 : paiement mixte, tiroir et gestion de caisse dépendent aussi du cash) */
+function featDep(f, it) { return !!((it.req && !featOn(f, it.req)) || ((it.id === 'mixte' || it.id === 'tiroir' || it.id === 'fond') && !featOn(f, 'cash'))); }
+/* Offres v36 : prix d'une pièce en offre. remise { type: 'pourcent' | 'euro', valeur } ; ancienne offre sans remise = offerte (0 €) */
+function ofRemise(o) { var r = o && o.remise; if (!r || !(+r.valeur > 0)) return { type: 'pourcent', valeur: 100 }; return { type: r.type === 'euro' ? 'euro' : 'pourcent', valeur: +r.valeur }; }
+function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 'euro' ? p - r.valeur : p * (1 - Math.min(100, r.valeur) / 100); return Math.max(0, Math.round(p * 100) / 100); }
+function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
+function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
+
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'jeton'); localStorage.setItem(KP + 'admin-gh-tokens', '["jeton"]'); } } catch (e) {}
 var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
 var THEME_KEY = KP + 'admin-theme';
@@ -619,7 +647,7 @@ function soireeOf(iso) {
   var d = dParts(iso); if (hh(iso) < CUT) d.setDate(d.getDate() - 1);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function slot0() { return F.caisse === 'sapin' ? 6 : F.caisse === 'soiree' ? 12 : 18; } // heure de la 1re colonne du graphique
+function slot0() { return F.caisse === 'sapin' ? (jourCoupure() || 6) : F.caisse === 'soiree' ? 12 : 18; } // heure de la 1re colonne du graphique
 function slot(iso) { var h = hh(iso); return (h - slot0() + 24) % 24; } // Caisse Bar : 0 = 18 h ... 23 = 17 h
 
 /* ---------- Chargement ---------- */
@@ -693,7 +721,7 @@ function stats(list) {
     S.total += vt; S.cash += p.cash || 0; S.bc += p.bancontact || 0; if (p.mode === 'mixte') S.mixte++;
     var b = S.perBar[s.barId] || (S.perBar[s.barId] = { nom: s.bar, n: 0, total: 0, cash: 0, bc: 0 });
     b.n++; b.total += vt; b.cash += p.cash || 0; b.bc += p.bancontact || 0;
-    (v.lignes || []).forEach(function (l) { if (l && l.offre && typeof l.offre === 'object') { S.offN += +l.quantite || 0; S.offVal += (+l.offre.prixNormal || 0) * (+l.quantite || 0); } });
+    (v.lignes || []).forEach(function (l) { if (l && l.offre && typeof l.offre === 'object') { S.offN += +l.quantite || 0; S.offVal += ((+l.offre.prixNormal || 0) - (+l.prixUnitaire || 0)) * (+l.quantite || 0); } });
     if (v.commande && typeof v.commande === 'object') { S.nCmd++; S.pre += Math.max(0, +v.commande.dejaPaye || 0); }
     var np = vNonPaye(v), vir = 0; if (np && fsGet(v.id, s.soiree).virement) { vir = np; np = 0; }
     S.np += np; S.vir += vir; b.np = (b.np || 0) + np; b.vir = (b.vir || 0) + vir; if (v.facture && typeof v.facture === 'object') S.nFact++;
@@ -1331,8 +1359,9 @@ var SUB = { bar: 'catalogue', chloro: 'catalogue', sapin: 'catalogue' };
 SUBS.parametres = [{ id: 'apparence', nom: 'Apparence de l’app', render: function () { renderParametres(); } }, { id: 'ticket', nom: 'Apparence du ticket', render: function () { renderParametres(); } }, { id: 'fonctionnalites', nom: 'Fonctionnalités', render: function () { renderParametres(); } }, { id: 'profils', nom: 'Profils', render: function () { renderParametres(); } }, { id: 'securite', nom: 'Sécurité', render: function () { renderParametres(); } }];
 SUB.parametres = 'apparence';
 SUBS.chloro = [{ id: 'catalogue', nom: 'Catalogue', render: function () { renderCatalogue(); } }, { id: 'stock', nom: 'Stock', render: function () { renderStock(); } }, { id: 'bilan', nom: 'Bilan', render: function () { renderBilan(); } }];
+(function () { var i = SUBS.parametres.map(function (x) { return x.id; }).indexOf('profils') + 1; SUBS.parametres.splice(i, 0, { id: 'factures', nom: 'Factures', render: function () { renderParametres(); } }); })();
 var SUBS_PAR_ALL = SUBS.parametres.slice();
-(function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('stock') + 1; SUBS.sapin.splice(i, 0, { id: 'stockevt', nom: 'Stock', render: function () { renderStock(); } }); })();
+(function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('stock') + 1; SUBS.sapin.splice(i, 0, { id: 'stockevt', nom: 'Comptage du stock', render: function () { renderStock(); } }); })();
 (function () { var i = SUBS.sapin.map(function (x) { return x.id; }).indexOf('bilan'); SUBS.sapin.splice(i < 0 ? SUBS.sapin.length : i, 0, { id: 'preventes', nom: 'Préventes', render: function () { renderPreventes(); } }); })();
 var SUBS_SAPIN_ALL = SUBS.sapin.slice(), MODULES_ALL = MODULES.slice();
 /* Menus selon Admin › Paramètres › Fonctionnalités */
@@ -1343,7 +1372,7 @@ function featApply() {
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
   MODULES = MODULES_ALL.filter(function (m) { return SOIREE ? m.id !== 'sapin' : m.id !== 'chloro'; });
-  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return !SOIREE || x.id !== 'ticket' || FEAT('imprimante'); });
+  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return (!SOIREE || x.id !== 'ticket' || FEAT('imprimante')) && (x.id !== 'factures' || FEAT('facture')); });
   if (!SUBS.parametres.some(function (x) { return x.id === SUB.parametres; })) SUB.parametres = 'apparence';
   if (MOD !== 'accueil' && !modById(MOD)) MOD = 'accueil';
 }
@@ -1675,7 +1704,7 @@ function renderSapStock() {
       '<main>' + alerts + vSsForm(doc) + '</main>' + vToast(); ssAfterRender(); return;
   }
   var nl = ssMvList(doc).length;
-  el.innerHTML = ssBand('Stock · ' + esc(doc.nom), ssSeasonChips() + '<p class="soon-lead">Stand de stockage : <strong>' + esc(ssStandName(doc, doc.depot.id)) + '</strong> · ' + ssStatus() + '</p>' +
+  el.innerHTML = ssBand('Stock · ' + esc(doc.nom), ssSeasonChips() + '<p class="soon-lead">' + (doc.depot.reserve ? 'Réserve' : 'Stand de stockage') + ' : <strong>' + esc(ssStandName(doc, doc.depot.id)) + '</strong> · ' + ssStatus() + '</p>' +
     '<div class="stabs" role="tablist" aria-label="Stock"><button role="tab" aria-selected="' + (SS.view === 'stands') + '" class="' + (SS.view === 'stands' ? 'on' : '') + '" data-ss="view" data-v="stands">Stock par stand</button><button role="tab" aria-selected="' + (SS.view === 'mvts') + '" class="' + (SS.view === 'mvts' ? 'on' : '') + '" data-ss="view" data-v="mvts">Mouvements <span class="num">(' + nl + ')</span></button></div>') +
     '<main>' + alerts + (SS.view === 'mvts' ? vSsMvts(doc) : vSsStands(doc)) + '</main>' + vToast();
 }
@@ -2811,8 +2840,8 @@ function faAll() {
 function faLines(v) { return (v.lignes || []).map(function (l) { return (+l.quantite || 0) + ' × ' + (l.libelle || ''); }); }
 function faCopyText(x) {
   var v = x.v, f = v.facture || {}, st = faStatus(v, x.day), sv = fsGet(v.id, x.day);
-  var t = ['Société : ' + (f.societe || ''), 'Adresse : ' + (f.adresse || ''), 'TVA : ' + (f.tva || ''), 'E-mail : ' + (f.email || ''), '',
-    'Vente du ' + dmy(x.day) + ' à ' + v.horodatage.slice(11, 16) + ' · ' + x.pvNom + ' · n° ' + hsNum(v.id) + ' (' + v.id + ')', 'Articles :'];
+  var t = (Array.isArray(f.champs) ? f.champs.map(function (c) { return c.titre + ' : ' + (c.valeur || ''); }) : ['Société : ' + (f.societe || ''), 'Adresse : ' + (f.adresse || ''), 'TVA : ' + (f.tva || ''), 'E-mail : ' + (f.email || '')]).concat(['',
+    'Vente du ' + dmy(x.day) + ' à ' + v.horodatage.slice(11, 16) + ' · ' + x.pvNom + ' · n° ' + hsNum(v.id) + ' (' + v.id + ')', 'Articles :']);
   (v.lignes || []).forEach(function (l) { t.push('  ' + (+l.quantite || 0) + ' × ' + (l.libelle || '') + ' à ' + money(+l.prixUnitaire || 0) + ' = ' + money(+l.total || 0)); });
   t.push('Total : ' + money(+v.total || 0), 'Paiement : ' + st.t);
   if (sv.numero) t.push('N° de facture : ' + sv.numero);
@@ -2871,7 +2900,7 @@ function renderSapFactures() {
 function vFaCard(x) {
   var v = x.v, f = v.facture || {}, st = faStatus(v, x.day), sv = fsGet(v.id, x.day), id = esc(v.id);
   return '<div class="facard st-' + st.k + '"><div class="row-between"><span><strong>' + esc(shortDate(x.day)) + ' ' + esc(v.horodatage.slice(11, 16)) + '</strong> · ' + esc(x.pvNom) + ' · vente n° ' + esc(hsNum(v.id)) + '</span><span class="fastat st-' + st.k + '">' + esc(st.t) + '</span></div>' +
-    '<div class="fainfo"><div><strong>' + esc(f.societe || '(société non indiquée)') + '</strong>' + (f.adresse ? '<br>' + esc(f.adresse) : '') + '</div><div>' + (f.tva ? 'TVA ' + esc(f.tva) : '<span class="faint">TVA non indiquée</span>') + (f.email ? '<br><a href="mailto:' + esc(f.email) + '">' + esc(f.email) + '</a>' : '') + '</div></div>' +
+    (Array.isArray(f.champs) ? faChampsHtml(f) : '') + (Array.isArray(f.champs) ? '' : '<div class="fainfo"><div><strong>' + esc(f.societe || '(société non indiquée)') + '</strong>' + (f.adresse ? '<br>' + esc(f.adresse) : '') + '</div><div>' + (f.tva ? 'TVA ' + esc(f.tva) : '<span class="faint">TVA non indiquée</span>') + (f.email ? '<br><a href="mailto:' + esc(f.email) + '">' + esc(f.email) + '</a>' : '') + '</div></div>') +
     '<p class="coart">' + faLines(v).map(esc).join(' · ') + '</p>' +
     '<p class="num"><strong>' + money(+v.total || 0) + '</strong>' + (f.horodatage ? ' <span class="faint">· données encodées le ' + esc(hsDm(f.horodatage)) + ' à ' + esc(String(f.horodatage).slice(11, 16)) + (f.modifieeLe ? ', corrigées le ' + esc(hsDm(f.modifieeLe)) + ' à ' + esc(String(f.modifieeLe).slice(11, 16)) : '') + '</span>' : '') + '</p>' +
     '<div class="fasuivi"><label class="chk"><input type="checkbox" data-fa-c="etablie" data-id="' + id + '" data-day="' + esc(x.day) + '"' + (sv.etablie ? ' checked' : '') + '> Facture établie</label>' +
@@ -2880,10 +2909,10 @@ function vFaCard(x) {
     '<button class="btn sm" data-fa="copy" data-id="' + id + '">Copier</button></div></div>';
 }
 function faCsv() {
-  var rows = [['Date', 'Heure', 'Stand', 'N° vente', 'ID vente', 'Société', 'Adresse', 'TVA', 'E-mail', 'Articles', 'Total (€)', 'Payée au stand', 'Reste dû (€)', 'Statut', 'Facture établie', 'N° de facture', 'Payée par virement', 'Encodée le', 'Corrigée le']];
+  var rows = [['Date', 'Heure', 'Stand', 'N° vente', 'ID vente', 'Société', 'Adresse', 'TVA', 'E-mail', 'Articles', 'Total (€)', 'Payée au stand', 'Reste dû (€)', 'Statut', 'Facture établie', 'N° de facture', 'Payée par virement', 'Encodée le', 'Corrigée le', 'Autres données']];
   faFiltered(faAll()).forEach(function (x) {
     var v = x.v, f = v.facture || {}, st = faStatus(v, x.day), sv = fsGet(v.id, x.day);
-    rows.push([x.day, v.horodatage.slice(11, 16), x.pvNom, hsNum(v.id), v.id, f.societe || '', f.adresse || '', f.tva || '', f.email || '', faLines(v).join(', '), +v.total || 0, f.payee === false ? 'non' : 'oui', vNonPaye(v), st.t.replace(/ /g, ' '), sv.etablie ? 'oui' : '', sv.numero || '', sv.virement ? 'oui' : '', f.horodatage || '', f.modifieeLe || '']);
+    rows.push([x.day, v.horodatage.slice(11, 16), x.pvNom, hsNum(v.id), v.id, f.societe || '', f.adresse || '', f.tva || '', f.email || '', faLines(v).join(', '), +v.total || 0, f.payee === false ? 'non' : 'oui', vNonPaye(v), st.t.replace(/ /g, ' '), sv.etablie ? 'oui' : '', sv.numero || '', sv.virement ? 'oui' : '', f.horodatage || '', f.modifieeLe || '', faChampsTxt(f)]);
   });
   download('factures_' + FA.year + (FA.f.from || FA.f.to ? '_' + (FA.f.from || 'debut') + '_' + (FA.f.to || 'fin') : '') + '.csv', rows); toast('Fichier pour Excel téléchargé');
 }
@@ -3234,7 +3263,7 @@ function renderSapOffres() {
   var el = document.getElementById('mod');
   if (!OF.loaded && !OF.loading && getToken()) { ofLoad(); }
   if (getToken() && !SV.loaded && !SV.loading) svLoad();
-  var band = '<div class="band"><div class="band-top"><h1>Offres</h1></div><p class="soon-lead">Articles offerts par la Caisse, par exemple une offre de lancement dans un stand. Publié dans <span class="mono">offres.json</span>, à côté du catalogue.</p></div>';
+  var band = '<div class="band"><div class="band-top"><h1>Offres</h1></div><p class="soon-lead">Remises appliquées automatiquement par la caisse sur un article ou une catégorie d’articles (pourcentage ou montant en euros, 100 % = offert), dans un stand ou dans tous les stands. Publié dans <span class="mono">offres.json</span>, à côté du catalogue.</p></div>';
   var alerts = [];
   if (!getToken()) alerts.push('<div class="alert">Appareil verrouillé : les offres publiées ne peuvent pas être lues. <button class="btn sm" data-a="go" data-v="parametres">Déverrouiller</button></div>');
   if (OF.err) alerts.push('<div class="alert err">' + OF.err + '</div>');
@@ -3250,11 +3279,11 @@ function renderSapOffres() {
     var n = cnt ? cnt[o.id] || 0 : null, q = +o.quantite || 0, reste = q ? Math.max(0, q - (n || 0)) : null, conf = OF.confirm === o.id;
     var st = !o.actif ? ['off', 'Désactivée'] : o.du && today < o.du ? ['wait', 'Pas encore commencée'] : o.au && today > o.au ? ['off', 'Terminée (date)'] : q && n != null && n >= q ? ['off', 'Épuisée'] : ['on', 'En cours'];
     return '<div class="ofcard st-' + st[0] + '"><div class="row-between"><strong>' + esc(o.libelle || 'Offre') + '</strong><span class="ofstat st-' + st[0] + '">' + st[1] + '</span></div>' +
-      '<p>Article offert : ' + esc(ofProdName(o.produitId)) + (o.maxParVente ? ' · ' + o.maxParVente + ' par vente au plus' : '') + ' · stand <strong>' + esc((o.pdv && o.pdv.nom) || '?') + '</strong>' + (o.du || o.au ? ' · ' + (o.du ? 'du ' + esc(dmy(o.du)) : '') + (o.au ? ' au ' + esc(dmy(o.au)) : '') : '') + '</p>' +
-      (q ? '<div class="ofbar"><i style="width:' + Math.min(100, (n || 0) / q * 100) + '%"></i></div><p class="num"><strong>' + (n == null ? '…' : n) + ' / ' + q + '</strong> offert' + ((n || 0) > 1 ? 's' : '') + (reste != null && n != null ? ' · reste ' + reste : '') + (o.prixNormal ? ' · valeur offerte ' + money((n || 0) * o.prixNormal) : '') + '</p>' : '<p class="num">' + (n == null ? '…' : n) + ' offert' + ((n || 0) > 1 ? 's' : '') + ' (sans limite)</p>') +
+      '<p>' + ofCibleTxt(o) + (o.maxParVente ? ' · ' + o.maxParVente + ' par vente au plus' : '') + (o.pdv && o.pdv.id === '_all' ? ' · <strong>tous les stands' : ' · stand <strong>' + esc((o.pdv && o.pdv.nom) || '?')) + '</strong>' + (o.du || o.au ? ' · ' + (o.du ? 'du ' + esc(dmy(o.du)) : '') + (o.au ? ' au ' + esc(dmy(o.au)) : '') : '') + '</p>' +
+      (q ? '<div class="ofbar"><i style="width:' + Math.min(100, (n || 0) / q * 100) + '%"></i></div><p class="num"><strong>' + (n == null ? '…' : n) + ' / ' + q + '</strong> en offre' + (reste != null && n != null ? ' · reste ' + reste : '') + (o.prixNormal ? ' · remise accordée ' + money((n || 0) * (o.prixNormal - ofPrice(o, o.prixNormal))) : '') + '</p>' : '<p class="num">' + (n == null ? '…' : n) + ' en offre' + ' (sans limite)</p>') +
       (conf ? '<div class="cbtns"><span>Supprimer cette offre ? Les caisses arrêteront de l’appliquer.</span><button class="btn danger sm" data-of="del" data-v="' + esc(o.id) + '">Supprimer</button><button class="btn sm" data-of="noconf">Non</button></div>'
         : '<div class="cbtns"><button class="btn sm" data-of="edit" data-v="' + esc(o.id) + '">Modifier</button><button class="btn sm" data-of="toggle" data-v="' + esc(o.id) + '">' + (o.actif ? 'Désactiver' : 'Activer') + '</button><button class="x" data-of="askDel" data-v="' + esc(o.id) + '">Supprimer</button></div>') + '</div>';
-  }).join('') + '<p class="hint">Sur la tablette du stand, l’article est mis à 0 € automatiquement (une ligne « offert » séparée sur le ticket et dans la vente) tant qu’il en reste, puis l’offre s’arrête. Il sort du stock comme une vente. Les caisses appliquent les offres après leur mise à jour.</p></section>';
+  }).join('') + '<p class="hint">Sur la tablette, la remise est appliquée automatiquement (une ligne « offre » séparée sur le ticket et dans la vente) tant qu’il reste des pièces en offre, puis l’offre s’arrête. Il sort du stock comme une vente. Les caisses appliquent les offres après leur mise à jour.</p></section>';
   el.innerHTML = band + '<main>' + main + h + '</main>' + vToast();
 }
 function vOfForm() {
@@ -3287,7 +3316,7 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-of]'); if (!b || b.disabled) return;
   var a = b.getAttribute('data-of'), v = b.getAttribute('data-v');
   if (a === 'new') { OF.form = { id: null, libelle: '', produitId: '', pdv: '', quantite: '', maxParVente: '', du: '', au: '', actif: true }; render(); }
-  else if (a === 'edit') { var o = OF.list.filter(function (x) { return x.id === v; })[0]; if (o) { OF.form = { id: o.id, libelle: o.libelle, produitId: o.produitId, pdv: o.pdv && o.pdv.id, quantite: o.quantite ? String(o.quantite) : '', maxParVente: o.maxParVente ? String(o.maxParVente) : '', du: o.du || '', au: o.au || '', actif: !!o.actif, creeLe: o.creeLe }; render(); } }
+  else if (a === 'edit') { var o = OF.list.filter(function (x) { return x.id === v; })[0]; if (o) { OF.form = { id: o.id, libelle: o.libelle, produitId: o.produitId, pdv: o.pdv && o.pdv.id, quantite: o.quantite ? String(o.quantite) : '', maxParVente: o.maxParVente ? String(o.maxParVente) : '', du: o.du || '', au: o.au || '', actif: !!o.actif, creeLe: o.creeLe, cible: o.categorieId ? 'cat' : 'art', categorieId: o.categorieId || '', remType: ofRemise(o).type, remVal: String(ofRemise(o).valeur) }; render(); } }
   else if (a === 'cancel') { OF.form = null; render(); }
   else if (a === 'save') ofSave();
   else if (a === 'toggle') { var t = OF.list.map(function (x) { return x.id === v ? Object.assign({}, x, { actif: !x.actif }) : x; }); ofPublish(t, 'activer / désactiver'); }
@@ -4067,9 +4096,9 @@ function soirAutoConvert() {
     var c = featCfg(); c.f = c.f || {}; c.converti = todayIso(); c.ecran = 'caisse';
     if (sc) {
       var jm = sc.tickets && sc.tickets.mode === 'jetons'; c.modeBar = jm ? 'jetons' : 'cases'; modeSet(c.modeBar);
-      [['preventes', c.f.preventes !== false], ['apresMinuit', true], ['stockEvenement', true], ['stock', false], ['commandes', false], ['livraison', false], ['facture', false], ['fond', false], ['prefixe', false], ['multiPdv', true], ['raccourci', false]].forEach(function (x) { c.f[x[0]] = x[1]; });
+      [['entrees', true], ['preventes', c.f.preventes !== false], ['cash', true], ['apresMinuit', true], ['stockEvenement', true], ['stock', false], ['commandes', false], ['livraison', false], ['facture', false], ['fond', false], ['prefixe', false], ['multiPdv', true], ['raccourci', false]].forEach(function (x) { c.f[x[0]] = x[1]; });
       var pm = sc.prevente && sc.prevente.modele;
-      c.stockMode = 'comptage';
+      delete c.stockMode;
       c.preventes = pm ? { type: 'regex', regex: pm, format: 'libre', prixEntree: 12, max: 9 } : { type: 'auto', format: 'hex32', prixEntree: 12, max: 9 };
     }
     featChanged(c); ecranSet('caisse'); SOIR_CONV.running = false; SOIR_CONV.done = true;
@@ -4107,6 +4136,139 @@ function soirConv(d, ctx) {
   });
   return { format: 'agri-garden-caisse/ventes', formatVersion: 1, date: d.soiree, pointDeVente: pdv, miseAJour: d.miseAJour || '', convertiDe: 'soiree', ventes: ventes };
 }
+
+/* =============== v36 : heure de la journée, offres (tous les stands, article ou catégorie, % ou €), réserve, champs de facture =============== */
+function vJourDebut(cfg) {
+  var h = jourDebut(cfg), o = '';
+  for (var i = 0; i < 24; i++) o += '<option value="' + i + '"' + (i === h ? ' selected' : '') + '>' + i + ' h</option>';
+  return '<label class="fl" for="featJour" style="margin:0">Début et fin de la journée</label> <select id="featJour" class="featsel">' + o + '</select>' +
+    '<p class="hint" style="margin:4px 0 0">Une journée va de ' + h + ' h à ' + h + ' h le lendemain' + (h ? ' : une vente à ' + Math.max(0, h - 1) + ' h 30 compte dans la veille.' : ' (comme minuit → minuit).') + '</p>';
+}
+document.addEventListener('change', function (e) { if (e.target && e.target.id === 'featJour') { var c = featCfg(); c.jourDebut = +e.target.value; featChanged(c); render(); } });
+
+/* ---------- Offres ---------- */
+function ofCats() { return OF.cat ? OF.cat.categories.filter(function (k) { return k.actif !== false && (k.produits || []).some(function (p) { return !isLivProduct(p); }); }).map(function (k) { return { id: k.id, nom: k.nom }; }) : []; }
+function ofCatName(id) { var k = ofCats().filter(function (x) { return x.id === id; })[0]; return k ? k.nom : id; }
+function ofCibleTxt(o) {
+  return (o.categorieId ? 'Catégorie : ' + esc(ofCatName(o.categorieId)) : 'Article : ' + esc(ofProdName(o.produitId))) + ' · <strong>' + (ofGratuit(o) ? 'offert' : 'remise ' + esc(ofRemTxt(o))) + '</strong>';
+}
+function vOfForm() {
+  var f = OF.form, prods = ofProducts(), cats = ofCats(), pdvs = OF.cat ? OF.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
+  if (!f.cible) f.cible = f.categorieId ? 'cat' : 'art';
+  if (!f.remType) f.remType = 'pourcent';
+  if (f.remVal == null) f.remVal = '100';
+  function fld(lab, k, val, extra, req) { return '<label class="fl" for="of-' + k + '">' + lab + (req ? '<span class="req" aria-hidden="true"> *</span>' : '') + '</label><input type="text" id="of-' + k + '" data-off="' + k + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + ' autocomplete="off">'; }
+  function sel(k, lab, list, cur, ph) { return '<label class="fl" for="of-' + k + '">' + lab + '<span class="req" aria-hidden="true"> *</span></label><select id="of-' + k + '" data-off="' + k + '">' + (cur ? '' : '<option value="" selected>' + ph + '</option>') + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (cur === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; }
+  var art = f.cible !== 'cat';
+  return '<section class="coform"><h3>' + (f.id ? 'Modifier l’offre' : 'Nouvelle offre') + '</h3>' +
+    fld('Libellé (imprimé sur le ticket)', 'libelle', f.libelle, ' placeholder="Ex. −20 % sur les couronnes (offre de lancement)"', true) +
+    '<div class="cogrid"><div>' + sel('cible', 'L’offre porte sur', [['art', 'Un article'], ['cat', 'Une catégorie d’articles']], f.cible, '') + '</div><div>' +
+      (art ? sel('produitId', 'Article', prods.map(function (p) { return [p.id, p.libelle + ' (' + money(p.prix) + ')']; }), f.produitId, '— Choisir l’article —')
+        : sel('categorieId', 'Catégorie', cats.map(function (k) { return [k.id, k.nom]; }), f.categorieId, '— Choisir la catégorie —')) + '</div></div>' +
+    '<div class="cogrid"><div>' + sel('remType', 'Type de remise', [['pourcent', 'Pourcentage (%)'], ['euro', 'Montant en euros (€)']], f.remType, '') + '</div><div>' +
+      fld(f.remType === 'euro' ? 'Réduction par pièce (€)' : 'Réduction (%) — 100 = offert', 'remVal', f.remVal, ' inputmode="decimal"', true) + '</div></div>' +
+    '<div class="cogrid"><div>' + sel('pdv', 'Stand', [['_all', 'Tous les stands']].concat(pdvs.map(function (p) { return [p.id, p.nom]; })), f.pdv, '— Choisir le stand —') + '</div><div></div></div>' +
+    '<div class="cogrid"><div>' + fld('Nombre de pièces en offre au total', 'quantite', f.quantite, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div><div>' + fld('Au plus par vente', 'maxParVente', f.maxParVente, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div></div>' +
+    '<div class="cogrid"><div><label class="fl" for="of-du">Du (facultatif)</label><input type="date" id="of-du" data-off="du" value="' + esc(f.du) + '"></div><div><label class="fl" for="of-au">Au (facultatif)</label><input type="date" id="of-au" data-off="au" value="' + esc(f.au) + '"></div></div>' +
+    '<label class="tkchk"><input type="checkbox" data-off="actif"' + (f.actif ? ' checked' : '') + '> Offre active</label>' +
+    '<p class="reqnote"><span class="req">*</span> champ obligatoire</p>' +
+    '<div class="cbtns" style="margin-top:18px"><button class="pick" data-of="save"' + (OF.busy ? ' disabled' : '') + '>' + (OF.busy ? 'Publication…' : 'Enregistrer et publier') + '</button><button class="btn" data-of="cancel">Annuler</button></div></section>';
+}
+document.addEventListener('change', function (e) { var t = e.target; if (OF.form && t.getAttribute && (t.getAttribute('data-off') === 'cible' || t.getAttribute('data-off') === 'remType')) { if (t.getAttribute('data-off') === 'remType') OF.form.remVal = t.value === 'euro' ? '' : '100'; render(); } });
+function ofSave() {
+  var f = OF.form, lib = (f.libelle || '').trim(), art = f.cible !== 'cat';
+  if (!lib) { toast('Indiquez le libellé'); return; }
+  if ((art ? !f.produitId : !f.categorieId) || !f.pdv) { toast(art ? 'Choisissez l’article et le stand' : 'Choisissez la catégorie et le stand'); return; }
+  var rv = +String(f.remVal || '').replace(',', '.');
+  if (!(rv > 0) || (f.remType !== 'euro' && rv > 100)) { toast(f.remType === 'euro' ? 'Indiquez la réduction en euros' : 'Pourcentage entre 1 et 100'); return; }
+  var q = String(f.quantite || '').trim(), m = String(f.maxParVente || '').trim();
+  if ((q && !/^\d+$/.test(q)) || (m && !/^\d+$/.test(m)) || q === '0' || m === '0') { toast('Nombres entiers positifs (ou vide)'); return; }
+  if (f.du && f.au && f.au < f.du) { toast('La date de fin est avant le début'); return; }
+  var pd = f.pdv === '_all' ? { id: '_all', nom: 'Tous les stands' } : (OF.cat.pointsDeVente.filter(function (p) { return p.id === f.pdv; })[0]) || { id: f.pdv, nom: f.pdv };
+  var pr = art ? ofProducts().filter(function (p) { return p.id === f.produitId; })[0] : null, cible = art ? (pr ? pr.libelle : f.produitId) : ofCatName(f.categorieId);
+  var o = { id: f.id || 'offre-' + slug(pd.nom + '-' + cible, 30) + '-' + Math.random().toString(36).slice(2, 6), libelle: lib, produitId: art ? f.produitId : '', categorieId: art ? '' : f.categorieId, pdv: { id: pd.id, nom: pd.nom },
+    remise: { type: f.remType === 'euro' ? 'euro' : 'pourcent', valeur: Math.round(rv * 100) / 100 },
+    quantite: q ? +q : null, maxParVente: m ? +m : null, du: f.du || '', au: f.au || '', actif: !!f.actif, prixNormal: pr ? pr.prix : null, creeLe: f.creeLe || new Date().toISOString() };
+  var list = OF.list.filter(function (x) { return x.id !== o.id; }).concat([o]);
+  ofPublish(list, (f.id ? 'modification ' : 'nouvelle offre ') + lib);
+}
+
+/* ---------- Stock : lieu de stockage = un stand ou une réserve ---------- */
+function vSsSeason() {
+  var f = SS.newSeason || (SS.newSeason = { nom: 'Saison ' + new Date().getFullYear(), depot: '', reserve: 'Réserve' });
+  var pdvs = SS.cat ? SS.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
+  if (!f.depot) f.depot = pdvs[0] ? pdvs[0].id : '_reserve';
+  var h = '<section><h3>' + (SS.seasons.length ? 'Nouvelle saison' : 'Créer le stock de la saison') + '</h3><p class="lead">Un stock par saison. Toutes les livraisons de l’année s’y ajoutent ; la marchandise est stockée au lieu choisi ci-dessous : un stand, ou une réserve hors des stands (entrepôt, hangar…). Elle part ensuite vers les stands par des transferts.</p>';
+  return h + '<form class="ssform" data-ss-form="season">' +
+    '<label class="fl" for="ssNom">Nom de la saison</label><input type="text" id="ssNom" required value="' + esc(f.nom) + '">' +
+    '<label class="fl" for="ssDepot">Lieu de stockage (stock de base)</label><select id="ssDepot">' + pdvs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.depot === p.id ? ' selected' : '') + '>Stand : ' + esc(p.nom) + '</option>'; }).join('') +
+      '<option value="_reserve"' + (f.depot === '_reserve' ? ' selected' : '') + '>Réserve (hors stand)</option></select>' +
+    (f.depot === '_reserve' ? '<label class="fl" for="ssRes">Nom de la réserve</label><input type="text" id="ssRes" value="' + esc(f.reserve || 'Réserve') + '" placeholder="Ex. Hangar, Entrepôt">' : '') +
+    '<div class="cbtns"><button class="pick" type="submit">Créer la saison</button>' + (SS.cur ? '<button class="btn" type="button" data-ss="view" data-v="stands">Annuler</button>' : '') + '</div></form></section>';
+}
+document.addEventListener('change', function (e) {
+  if (!e.target || e.target.id !== 'ssDepot' || !SS.newSeason) return;
+  var n = document.getElementById('ssNom'), r = document.getElementById('ssRes');
+  if (n) SS.newSeason.nom = n.value; if (r) SS.newSeason.reserve = r.value; SS.newSeason.depot = e.target.value; render();
+});
+function ssSubmitSeason() {
+  var nom = (document.getElementById('ssNom').value || '').trim(), dep = document.getElementById('ssDepot').value, re = document.getElementById('ssRes');
+  if (!nom) { toast('Indiquez le nom de la saison'); return; }
+  var id = slug(nom, 32);
+  if (SS.seasons.some(function (s) { return s.id === id; })) { toast('Une saison « ' + nom + ' » existe déjà'); return; }
+  var p;
+  if (dep === '_reserve') { var rn = ((re && re.value) || '').trim() || 'Réserve'; p = { id: 'reserve-' + (slug(rn, 20) || 'stock'), nom: rn, reserve: true }; }
+  else p = SS.cat.pointsDeVente.filter(function (x) { return x.id === dep; })[0] || { id: dep, nom: dep };
+  var now = new Date().toISOString();
+  var doc = { format: SS_FMT, formatVersion: 1, id: id, nom: nom, creeLe: now, majLe: now, majPar: 'admin', depot: p.reserve ? { id: p.id, nom: p.nom, reserve: true } : { id: p.id, nom: p.nom }, articles: {}, mouvements: {} };
+  SS.seasons.unshift({ id: id, doc: doc, sha: null, local: true });
+  SS.cur = { id: id, doc: doc, sha: null, ops: [], isNew: true, err: null, saving: false };
+  SS.view = 'stands'; SS.newSeason = null; ssPersist(); ssSave();
+}
+
+/* ---------- Paramètres › Factures : informations demandées au client ---------- */
+var FCH = { d: null };
+function fchDraft() { if (!FCH.d) FCH.d = facChamps(featCfg()).map(function (x) { return { id: x.id, titre: x.titre, type: x.type || 'texte', oblig: !!x.oblig }; }); return FCH.d; }
+function vFacChamps() {
+  var d = fchDraft();
+  return '<section><h3>Factures</h3><p class="lead">Informations demandées au client quand une vente est « À facturer » sur la caisse. Pour chacune : son titre (affiché sur la caisse) et le type de donnée (la caisse vérifie la saisie : e-mail, téléphone, TVA…). Publié avec les fonctionnalités dans <span class="mono">config.json</span>.</p>' +
+    '<p class="hint">' + featPubStatus() + '</p>' +
+    '<table class="stab fchtbl" style="width:100%"><thead><tr><th>Titre</th><th>Type de donnée</th><th>Obligatoire</th><th></th></tr></thead><tbody>' +
+    d.map(function (x, i) {
+      return '<tr><td><input type="text" data-fch="titre" data-i="' + i + '" value="' + esc(x.titre) + '" placeholder="Ex. Nom de la société" aria-label="Titre" style="width:100%"></td>' +
+        '<td><select data-fch="type" data-i="' + i + '" aria-label="Type de donnée">' + FAC_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (x.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td>' +
+        '<td><label class="tog"><input type="checkbox" data-fch="oblig" data-i="' + i + '"' + (x.oblig ? ' checked' : '') + '> Oui</label></td>' +
+        '<td class="r"><button class="btn sm" data-fchb="up" data-i="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Monter">↑</button> <button class="btn sm" data-fchb="down" data-i="' + i + '"' + (i < d.length - 1 ? '' : ' disabled') + ' aria-label="Descendre">↓</button> <button class="x" data-fchb="del" data-i="' + i + '">Supprimer</button></td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<div class="cbtns" style="margin-top:10px"><button class="btn" data-fchb="add">+ Ajouter une information</button><button class="btn sm" data-fchb="def">Informations par défaut</button></div>' +
+    '<div class="cbtns" style="margin-top:14px"><button class="pick" data-fchb="save">Enregistrer et publier</button>' + (FCH.d ? '<button class="btn" data-fchb="cancel">Annuler les changements</button>' : '') + '</div></section>';
+}
+document.addEventListener('input', function (e) { var t = e.target; if (t.getAttribute && t.getAttribute('data-fch') === 'titre') fchDraft()[+t.getAttribute('data-i')].titre = t.value; });
+document.addEventListener('change', function (e) {
+  var t = e.target, k = t.getAttribute && t.getAttribute('data-fch'); if (!k || k === 'titre') return;
+  var x = fchDraft()[+t.getAttribute('data-i')]; if (k === 'type') x.type = t.value; else if (k === 'oblig') x.oblig = !!t.checked;
+});
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-fchb]'); if (!b || b.disabled) return;
+  var a = b.getAttribute('data-fchb'), i = +b.getAttribute('data-i'), d = fchDraft();
+  if (a === 'add') d.push({ id: '', titre: '', type: 'texte', oblig: false });
+  else if (a === 'del') d.splice(i, 1);
+  else if (a === 'up' && i > 0) d.splice(i - 1, 0, d.splice(i, 1)[0]);
+  else if (a === 'down' && i < d.length - 1) d.splice(i + 1, 0, d.splice(i, 1)[0]);
+  else if (a === 'def') FCH.d = FAC_DEF.map(function (x) { return Object.assign({}, x); });
+  else if (a === 'cancel') FCH.d = null;
+  else if (a === 'save') {
+    var l = d.map(function (x) { return { id: x.id, titre: String(x.titre || '').trim().slice(0, 60), type: x.type, oblig: !!x.oblig }; });
+    if (!l.length) { toast('Gardez au moins une information'); return; }
+    if (l.some(function (x) { return !x.titre; })) { toast('Chaque information doit avoir un titre'); return; }
+    var seen = {}; l.forEach(function (x) { var base = x.id || 'c-' + (slug(x.titre, 20) || 'info'), id = base, n = 2; while (seen[id]) id = base + '-' + n++; x.id = id; seen[id] = 1; });
+    var c = featCfg(); c.facChamps = l; FCH.d = null; featChanged(c); toast('Informations de facture enregistrées : publication pour les caisses');
+  }
+  render();
+});
+/* Factures (Gestion d'événement) : données du client selon les champs choisis */
+function faChampsHtml(f) { return '<div class="fainfo"><div>' + f.champs.map(function (c, i) { var v = c.valeur ? esc(c.valeur) : '<span class="faint">—</span>'; return i ? esc(c.titre) + ' : ' + v : '<strong>' + v + '</strong> <span class="faint">(' + esc(c.titre) + ')</span>'; }).join('<br>') + '</div></div>'; }
+function faChampsTxt(f) { return Array.isArray(f.champs) ? f.champs.filter(function (c) { return ['societe', 'adresse', 'tva', 'email'].indexOf(c.id) < 0; }).map(function (c) { return c.titre + ' : ' + (c.valeur || ''); }).join(' ; ') : ''; }
 
 function catInput(el) {
   var f = el.getAttribute('data-cf'), ci = +el.getAttribute('data-ci'), pi = +el.getAttribute('data-pi'), i = +el.getAttribute('data-i'), d = CAT.data, val = el.type === 'checkbox' ? el.checked : el.value;
@@ -4151,7 +4313,7 @@ function catHomeStatus() {
 var PAR = { msg: null, busy: false, out: null, tests: null };
 function renderParametres() {
   var P = SUB.parametres || 'apparence';
-  document.getElementById('mod').innerHTML = '<div style="height:18px"></div><main>' + (P === 'apparence' ? vApparence('app') : P === 'ticket' ? vApparence('ticket') : P === 'fonctionnalites' ? vFeatures() : P === 'profils' ? vProfils() : vSecuriteHead() +
+  document.getElementById('mod').innerHTML = '<div style="height:18px"></div><main>' + (P === 'apparence' ? vApparence('app') : P === 'ticket' ? vApparence('ticket') : P === 'fonctionnalites' ? vFeatures() : P === 'profils' ? vProfils() : P === 'factures' ? vFacChamps() : vSecuriteHead() +
     vConnexion()) +
     '</main>' + vToast();
 }
@@ -4413,12 +4575,7 @@ function phPublish() {
     .then(function (v) { PH_PUB.busy = false; var n = photosCopy(), again = JSON.stringify(n.photos || {}) !== snap; photosSaveCopy({ photos: n.photos, version: v, pending: again }); thSet('photosVersion', v); if (again) phPublish(); else if (MOD === 'parametres') { var s2 = document.getElementById('phStatus'); if (s2) s2.innerHTML = phStatus(); } },
       function () { PH_PUB.busy = false; var s3 = document.getElementById('phStatus'); if (s3) s3.innerHTML = phStatus(); });
 }
-function featDepTxt(it, f) { return it.req === 'stock' && stockOwn(f) ? 'Seulement avec le stock général partagé par les stands' : 'Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »'; }
-function vStockMode(cfg) {
-  var m = stockMode(cfg.f);
-  return '<div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">' + [['stands', 'Stock général partagé par les stands', 'Livraisons au dépôt et aux stands, transferts entre stands, restant par stand ; stock du stand sur la tablette.'], ['comptage', 'Stock compté tous les jours', 'Stock de départ, livraisons et restant compté chaque jour (ex. soirées), alerte de stock bas.']].map(function (x) {
-    return '<label class="featit" style="border:0;padding:4px 0"><input type="radio" name="stkmode" data-p="stockMode" data-v="' + x[0] + '"' + (m === x[0] ? ' checked' : '') + '><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></label>'; }).join('') + '</div>';
-}
+function featDepTxt(it, f) { if (it.id === 'mixte') return 'Nécessite « Cash » et « Bancontact »'; if ((it.id === 'tiroir' || it.id === 'fond') && !featOn(f, 'cash')) return 'Nécessite « Cash »'; return 'Nécessite « ' + esc(FEAT_DEF[it.req].nom) + ' »'; }
 function featCount() { var n = 0, on = 0; FEATURES.forEach(function (g) { g.items.forEach(function (it) { n++; if (FEAT(it.id)) on++; }); }); return on + ' fonctionnalités actives sur ' + n; }
 /* Paramètres › Fonctionnalités : une carte par groupe, un interrupteur par fonctionnalité */
 function vFeatures() {
@@ -4429,8 +4586,8 @@ function vFeatures() {
     (featProfiles().length ? '<p class="hint">Ce réglage est celui du profil <strong>« Par défaut »</strong>. Les autres profils se règlent dans Paramètres › Profils.</p>' : '') + '<p class="hint">' + featPubStatus() + '</p><p class="hint">' + featCount() + ' · <button class="btn sm" data-p="featAll">Tout activer</button> <button class="btn sm" data-p="featDefault">Réglages par défaut</button></p>' +
     '<div class="featgrid">' + FEATURES.map(function (g) {
       return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.filter(function (it) { return it.id !== 'soiree'; }).map(function (it) {
-        var own = it.id === 'stock' ? stockOwn(cfg.f) : featOwnIn(cfg.f, it.id), dep = it.req && !featOn(cfg.f, it.req), eff = it.id === 'stock' ? stockOwn(cfg.f) : featOn(cfg.f, it.id);
-        var extra = it.id === 'stock' && own ? vStockMode(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
+        var own = it.id === 'stock' || it.id === 'stockEvenement' ? featOn(cfg.f, it.id) : featOwnIn(cfg.f, it.id), dep = featDep(cfg.f, it), eff = featOn(cfg.f, it.id);
+        var extra = it.id === 'apresMinuit' && own ? vJourDebut(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
         return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="feat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' +
           (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">' + featDepTxt(it, (typeof f !== 'undefined' && f) || cfg.f) + '</small>' : own && !eff && it.id === 'raccourci' ? '<small class="warnt">Choisissez l’article.</small>' : '') + '</span></label>' + (extra ? '<div style="padding:0 0 8px 30px">' + extra + '</div>' : '');
       }).join('') + '</div>';
@@ -4502,7 +4659,7 @@ function prfId(nom) { var b = (slug(nom || '') || 'profil').slice(0, 30), id = b
 function vFeatGrid(f) {
   return '<div class="featgrid">' + FEATURES.map(function (g) {
     return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.map(function (it) {
-      var own = featOwnIn(f, it.id), dep = it.req && !featOn(f, it.req);
+      var own = featOwnIn(f, it.id), dep = featDep(f, it);
       return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="prfFeat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">' + featDepTxt(it, (typeof f !== 'undefined' && f) || cfg.f) + '</small>' : '') + '</span></label>';
     }).join('') + '</div>';
   }).join('') + '</div>';
@@ -4579,10 +4736,9 @@ function demoParClick(act, el) {
     return true;
   }
   if (act === 'rcReset') { var cr = featCfg(); cr.remiseCodeSha = ''; cr.remiseCodeLe = ''; featChanged(cr); toast('Code par défaut (1234)'); return true; }
-  if (act === 'stockMode') { var cs = featCfg(); cs.stockMode = el.getAttribute('data-v') === 'comptage' ? 'comptage' : 'stands'; if (cs.f.stockEvenement === true) cs.f.stock = true; featChanged(cs); return true; }
-  if (act === 'feat') { var c = featCfg(); c.f[el.getAttribute('data-v')] = !!el.checked; if (el.getAttribute('data-v') === 'stock') { if (!c.stockMode) c.stockMode = stockMode(c.f); c.f.stockEvenement = false; } featChanged(c); return true; }
-  if (act === 'featAll') { var c2 = featCfg(); FEATURES.forEach(function (g) { g.items.forEach(function (it) { c2.f[it.id] = true; }); }); featChanged(c2); return true; }
-  if (act === 'featDefault') { var c3 = featCfg(); c3.f = {}; featChanged(c3); return true; }
+  if (act === 'feat') { var c = stockMigre(featCfg()), fid = el.getAttribute('data-v'); if (!el.checked && (fid === 'cash' || fid === 'bancontact') && !featOn(c.f, fid === 'cash' ? 'bancontact' : 'cash')) { el.checked = true; toast('Il faut garder au moins un mode de paiement (Cash ou Bancontact)'); return true; } c.f[fid] = !!el.checked; featChanged(c); return true; }
+  if (act === 'featAll') { var c2 = featCfg(); delete c2.stockMode; FEATURES.forEach(function (g) { g.items.forEach(function (it) { c2.f[it.id] = true; }); }); featChanged(c2); return true; }
+  if (act === 'featDefault') { var c3 = featCfg(); c3.f = {}; delete c3.stockMode; featChanged(c3); return true; }
   if (act === 'featPub') { featPublish(); return true; }
   if (act === 'thPub') { thPublish(); return true; }
   if (act === 'thLogoDel') { thSet('logo', ''); render(); return true; }
