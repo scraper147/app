@@ -1,4 +1,4 @@
-/* caisse · admin · v43 — code commun à tous les amis */
+/* caisse · admin · v44 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -574,6 +574,8 @@ function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image'
 
 /* v43 : frais de livraison quand le catalogue n'a pas d'article « Livraison » */
 function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0 ? Math.round(v * 100) / 100 : 0; }
+/* v44 : article suivi dans le stock ? (p.stock : réglé dans le catalogue ; par défaut oui pour les articles, non pour les entrées) */
+function stockSuivi(k, p) { return k && k.entrees === true ? p.stock === true : p.stock !== false; }
 
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'jeton'); localStorage.setItem(KP + 'admin-gh-tokens', '["jeton"]'); } } catch (e) {}
 var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
@@ -1562,7 +1564,7 @@ function ssLabel(k, p) { return (k.prefixe === false ? '' : k.nom + ' ') + p.lib
 function ssGroups(doc) {
   var groups = [], seen = {};
   if (SS.cat) SS.cat.categories.forEach(function (k) {
-    var items = k.produits.filter(function (p) { if (isLivProduct(p)) { seen[p.id] = 1; return false; } return true; }).map(function (p) { seen[p.id] = 1; return { id: p.id, libelle: ssLabel(k, p), cat: k.nom, actif: k.actif !== false && p.actif !== false }; });
+    var items = k.produits.filter(function (p) { if (isLivProduct(p) || !stockSuivi(k, p)) { seen[p.id] = 1; return false; } return true; }).map(function (p) { seen[p.id] = 1; return { id: p.id, libelle: ssLabel(k, p), cat: k.nom, actif: k.actif !== false && p.actif !== false }; });
     if (items.length) groups.push({ nom: k.nom, items: items });
   });
   var extra = Object.keys(doc.articles).filter(function (id) { return !seen[id]; }).map(function (id) { var a = doc.articles[id] || {}; return { id: id, libelle: a.libelle || id, cat: a.categorie || '', actif: true, gone: !!SS.cat }; });
@@ -3675,6 +3677,7 @@ function vCategory(k, ci) {
         (jm ? soJetCells(p, ci, pi) : '<td class="r"><input type="text" inputmode="numeric" class="price num" id="cases-' + esc(p.id) + '" aria-label="Nombre de cases" data-cf="p.cases" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.cases) ? '' : p.cases) + '"></td>' +
         '<td class="r num faint" id="eq-' + esc(p.id) + '">' + (pc && p.cases > 0 ? money(p.cases * pc) : '—') + '</td>')
       : '<td class="r"><input type="text" inputmode="decimal" class="price num" id="prix-' + esc(p.id) + '" aria-label="Prix en euros" data-cf="p.prix" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.prix) ? '' : String(p.prix).replace('.', ',')) + '"></td>') +
+      (FEAT('stock') ? '<td class="c"><input type="checkbox" aria-label="Suivi du stock" title="Compter cet article dans le stock" data-cf="p.stock" data-ci="' + ci + '" data-pi="' + pi + '"' + (stockSuivi(k, p) ? ' checked' : '') + '></td>' : '') +
       '<td class="c"><input type="checkbox" aria-label="Visible en caisse" data-cf="p.actif" data-ci="' + ci + '" data-pi="' + pi + '"' + (p.actif ? ' checked' : '') + '></td>' +
       '<td class="r ord"><button data-c="pUp" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Monter"' + (pi ? '' : ' disabled') + '>↑</button><button data-c="pDown" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Descendre"' + (pi < k.produits.length - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="pDel" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Supprimer ' + esc(p.libelle) + '">✕</button></td></tr>';
   }).join('');
@@ -3685,7 +3688,7 @@ function vCategory(k, ci) {
     (so ? '' : '<label class="tog" title="Afficher le nom de la catégorie devant l’article dans le panier et les ventes"><input type="checkbox" data-cf="c.prefixe" data-ci="' + ci + '"' + (k.prefixe !== false ? ' checked' : '') + '>Nom devant l’article</label>') +
     '<span class="ord"><button data-c="cUp" data-ci="' + ci + '" aria-label="Monter la catégorie"' + (ci ? '' : ' disabled') + '>↑</button><button data-c="cDown" data-ci="' + ci + '" aria-label="Descendre la catégorie"' + (ci < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="askCatDel" data-ci="' + ci + '">Supprimer</button></span></div></div>' +
     (conf ? '<div class="alert confirm">Supprimer « ' + esc(k.nom) + ' » et ses ' + k.produits.length + ' article(s) ? <span class="cbtns"><button class="btn danger" data-c="catDel" data-ci="' + ci + '">Supprimer</button><button class="btn" data-c="cancel">Annuler</button></span></div>' : '') +
-    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so || kb ? (so ? '<th>Format</th>' : '') + (jm ? soJetHead() : '<th class="r">Cases</th><th class="r">Soit</th>') : '<th class="r">Prix (€)</th>') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? (jm ? 5 + soJets(CAT.data).length : 6) : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
+    '<div class="scroll"><table class="ptab' + (so ? ' so' : '') + '"><thead><tr><th>' + (so ? 'Boisson' : 'Article') + '</th>' + (so || kb ? (so ? '<th>Format</th>' : '') + (jm ? soJetHead() : '<th class="r">Cases</th><th class="r">Soit</th>') : '<th class="r">Prix (€)</th>') + (FEAT('stock') ? '<th class="c" title="Compter dans le stock">Stock</th>' : '') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (so ? (jm ? 5 + soJets(CAT.data).length : 6) : 4) + '" class="empty">Aucun article.</td></tr>') + '</tbody></table></div>' +
     '<button class="btn" data-c="pAdd" data-ci="' + ci + '">+ Ajouter ' + (so ? 'une boisson' : 'un article') + '</button></section>';
 }
 /* Après une saisie : on met à jour seulement l'état, les alertes et le bouton Publier (le focus reste dans le champ) */
@@ -4221,7 +4224,8 @@ function entRow(k, ci, p, pi, n) {
   return '<tr class="' + (p.actif ? '' : 'off') + '"><td><input type="text" id="lib-' + esc(p.id) + '" aria-label="Type d’entrée" placeholder="Ex. Entrée, Étudiant, Table VIP" data-cf="p.libelle" data-ci="' + ci + '" data-pi="' + pi + '" value="' + esc(p.libelle) + '"></td>' +
     '<td><select class="featsel" style="margin:0" aria-label="Compte" data-cf="p.compte" data-ci="' + ci + '" data-pi="' + pi + '"><option value="personne"' + (p.compte !== 'table' ? ' selected' : '') + '>1 personne</option><option value="table"' + (p.compte === 'table' ? ' selected' : '') + '>1 table</option></select></td>' +
     '<td class="r"><input type="text" inputmode="decimal" class="price num" id="prix-' + esc(p.id) + '" aria-label="Prix en euros" data-cf="p.prix" data-ci="' + ci + '" data-pi="' + pi + '" value="' + (isNaN(p.prix) ? '' : String(p.prix).replace('.', ',')) + '"></td>' +
-    '<td class="c"><input type="checkbox" aria-label="Visible en caisse" data-cf="p.actif" data-ci="' + ci + '" data-pi="' + pi + '"' + (p.actif ? ' checked' : '') + '></td>' +
+    (FEAT('stock') ? '<td class="c"><input type="checkbox" aria-label="Suivi du stock" title="Compter cette entrée dans le stock" data-cf="p.stock" data-ci="' + ci + '" data-pi="' + pi + '"' + (stockSuivi(k, p) ? ' checked' : '') + '></td>' : '') +
+    '<td class="c"><input type="checkbox" data-cf="p.actif" aria-label="Visible en caisse" data-ci="' + ci + '" data-pi="' + pi + '"' + (p.actif ? ' checked' : '') + '></td>' +
     '<td class="r ord"><button data-c="pUp" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Monter"' + (pi ? '' : ' disabled') + '>↑</button><button data-c="pDown" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Descendre"' + (pi < n - 1 ? '' : ' disabled') + '>↓</button><button class="x" data-c="pDel" data-ci="' + ci + '" data-pi="' + pi + '" aria-label="Supprimer">✕</button></td></tr>';
 }
 function vEntreesEd() {
@@ -4233,7 +4237,7 @@ function vEntreesEd() {
   return h + l.map(function (x) {
     var k = x[0], ci = x[1];
     return '<section class="catsec' + (k.actif ? '' : ' off') + '">' + (l.length > 1 ? '<div class="cathead"><input type="text" class="cname" aria-label="Nom du groupe d’entrées" data-cf="c.nom" data-ci="' + ci + '" value="' + esc(k.nom) + '"></div>' : '') +
-      '<div class="scroll"><table class="ptab"><thead><tr><th>Type d’entrée</th><th>Compte</th><th class="r">Prix (€)</th><th class="c">Visible</th><th></th></tr></thead><tbody>' +
+      '<div class="scroll"><table class="ptab"><thead><tr><th>Type d’entrée</th><th>Compte</th><th class="r">Prix (€)</th>' + (FEAT('stock') ? '<th class="c" title="Compter dans le stock">Stock</th>' : '') + '<th class="c">Visible</th><th></th></tr></thead><tbody>' +
       (k.produits.map(function (p, pi) { return entRow(k, ci, p, pi, k.produits.length); }).join('') || '<tr><td colspan="5" class="empty">Aucun type d’entrée.</td></tr>') + '</tbody></table></div>' +
       '<button class="btn" data-c="pAdd" data-ci="' + ci + '">+ Ajouter un type d’entrée</button></section>';
   }).join('');
@@ -4263,6 +4267,7 @@ document.addEventListener('change', function (e) {
 function catInput(el) {
   var f = el.getAttribute('data-cf'), ci = +el.getAttribute('data-ci'), pi = +el.getAttribute('data-pi'), i = +el.getAttribute('data-i'), d = CAT.data, val = el.type === 'checkbox' ? el.checked : el.value;
   if (soJetInput(f, el, d)) { catSoftRefresh(); return; }
+  if (f === 'p.stock') { var sk = d.categories[ci], sp = sk.produits[pi]; if (sk.entrees === true ? val : !val) sp.stock = !!val; else delete sp.stock; catSoftRefresh(); return; }
   if (f === 'pdv.nom') d.pointsDeVente[i].nom = val;
   else if (f === 'pdv.actif') d.pointsDeVente[i].actif = val;
   else if (f === 'c.nom') d.categories[ci].nom = val;

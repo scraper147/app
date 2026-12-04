@@ -1,4 +1,4 @@
-/* caisse · caisse · v43 — code commun à tous les amis */
+/* caisse · caisse · v44 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -574,8 +574,10 @@ function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image'
 
 /* v43 : frais de livraison quand le catalogue n'a pas d'article « Livraison » */
 function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0 ? Math.round(v * 100) / 100 : 0; }
+/* v44 : article suivi dans le stock ? (p.stock : réglé dans le catalogue ; par défaut oui pour les articles, non pour les entrées) */
+function stockSuivi(k, p) { return k && k.entrees === true ? p.stock === true : p.stock !== false; }
 
-var APP_VERSION = 'v43'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v44'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -710,7 +712,7 @@ function normalizeCatalogue(c) {
       if (typeof p.prix !== 'number' || p.prix < 0) throw new Error('Prix invalide pour « ' + p.libelle + ' ».');
       if (ids[p.id]) throw new Error('Identifiant de produit en double : ' + p.id);
       ids[p.id] = true;
-      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix, entree: FEAT('entrees') && k.entrees === true ? (p.compte === 'table' ? 'table' : 'personne') : null };
+      return { id: String(p.id), libelle: String(p.libelle), prix: p.prix, stock: stockSuivi(k, p), entree: FEAT('entrees') && k.entrees === true ? (p.compte === 'table' ? 'table' : 'personne') : null };
     });
     return { id: String(k.id), nom: String(k.nom), prefixe: FEAT('prefixe') && k.prefixe !== false, barre: barre, entrees: FEAT('entrees') && k.entrees === true, produits: prods };
   }).filter(function (k) { return k.produits.length; });
@@ -1212,7 +1214,7 @@ function stockOfPlace() {
   return res;
 }
 function restCls(n) { return n <= 0 ? 'ko' : n <= STOCK_BAS ? 'warn' : ''; }
-function vRest(st, pid) { if (!FEAT('restantTuiles')) return '';
+function vRest(st, pid) { if (!FEAT('restantTuiles')) return ''; var sp = null; CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) sp = p; }); }); if (sp && sp.stock === false) return '';
   if (!AFFICHER_RESTE || !st) return '';
   var a = st[pid], n = a ? a.rest : 0;
   return '<span class="rest ' + restCls(n) + '">reste ' + n + '</span>';
@@ -1236,7 +1238,7 @@ function vStock() {
         (open ? '<div class="skdet"><span>Livré <b>' + a.liv + '</b></span><span>Reçu <b>' + a.inn + '</b></span><span>Envoyé <b>' + a.out + '</b></span><span>Vendu <b>' + a.sold + '</b></span></div>' : '');
     }
     body = CATALOGUE.categories.map(function (k) {
-      var prods = k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }); if (!prods.length) return '';
+      var prods = k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle) && p.stock !== false; }); if (!prods.length) return '';
       return '<div class="rccat">' + esc(k.nom) + '</div>' + prods.map(function (p) { return line(p.id, p.libelle); }).join('');
     }).join('');
     var old = Object.keys(st).filter(function (pid) { return !seen[pid] && !isDeliveryId(pid) && st[pid].rest !== 0; });
@@ -2838,7 +2840,7 @@ function vReception() {
       '<div class="actions"><button class="btn" data-a="rcBack">Modifier</button><button class="btn btn-primary" data-a="rcSave">Confirmer la réception</button></div></div></div>';
   }
   var cats = CATALOGUE.categories.map(function (k) {
-    var prods = k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }); if (!prods.length) return '';
+    var prods = k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle) && p.stock !== false; }); if (!prods.length) return '';
     return '<div class="rccat">' + esc(k.nom) + '</div>' + prods.map(function (p) {
       return '<label class="rcrow"><span>' + esc(p.libelle) + '</span><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" data-f="rq:' + esc(p.id) + '" value="' + esc(S.rq[p.id] || '') + '"></label>';
     }).join('');
