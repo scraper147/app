@@ -1,4 +1,4 @@
-/* caisse · admin · v41 — code commun à tous les amis */
+/* caisse · admin · v42 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -172,11 +172,6 @@ if (document.body) setTimeout(caisseUnlockScreen, 0); else document.addEventList
   };
 })();
 
-/* Catalogue de secours de la Caisse Soirée (structure seulement) : la vente reste bloquée tant que le catalogue publié n'est pas chargé */
-var SOIREE_CAT_VIDE = { format: 'chlorophylle-caisse/catalogue', formatVersion: 1, version: 0, date: '', soiree: 'Soirée',
-  entrees: [{ id: 'entree', libelle: 'Entrée', prix: 0, ordre: 1, actif: true, compte: 'personne' }], tickets: { prixCase: 1, casesParCarte: 10 },
-  prevente: { modele: '^(?:.*[?&]q=)?([0-9a-fA-F]{32})(?:&.*)?$', description: 'Code de 32 caractères (0-9 a-f), seul ou dans un lien …?q=CODE' },
-  boissons: [{ id: 'boissons', nom: 'Boissons', ordre: 1, actif: true, produits: [{ id: 'boisson', libelle: 'Boisson', format: 'verre', cases: 1, ordre: 1, actif: true }] }] };
 
 /* ---------- Fonctionnalités activables (Admin › Paramètres) ----------
    Réglage publié par l'Admin (config.json) : l'Admin l'écrit, la Caisse et la Caisse Soirée le lisent
@@ -246,8 +241,6 @@ function featProfileCur() { if (APP_ID === 'admin') return null; var ch = profil
 function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut'; }
 /* v35 : fonctionnalités regroupées (anciens identifiants gardés dans le code) ; stock : un seul interrupteur + type (stands / comptage) */
 var FEAT_ALIAS = { mouvements: 'fond', decompte: 'fond', gestionLivraisons: 'livraison' }, FEAT_TOUJOURS = { historiqueAdmin: 1 };
-function stockOwn(f) { return featOwnIn(f, 'stock') || (f && f.stockEvenement === true); }
-function stockMode(f) { var m = featCfg().stockMode; if (m === 'stands' || m === 'comptage') return m; return f && f.stockEvenement === true && f.stock === false ? 'comptage' : 'stands'; }
 function stockMigre(c) { if (c.stockMode) { var f = c.f || (c.f = {}), se = featOn(f, 'stockEvenement'), st = featOn(f, 'stock'); f.stockEvenement = se; f.stock = st; delete c.stockMode; } return c; }
 function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; if (id === 'entrees' && f && f.entrees == null && f.preventes === true) return true; /* v36 : réglage d'avant (préventes actives) → entrées actives */ var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
 function featOn(f, id) {
@@ -276,18 +269,6 @@ function featFile(c, version) {
 }
 /* config.json lu (caisses) → copie locale du réglage */
 function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
-/* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
-function featFetch(onChange) {
-  if (navigator.onLine === false) return;
-  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (j) {
-      var cur = featCfg();
-      if (!j || j.format !== CONFIG_FMT) { if (!j && cur.version) { featSave({ f: {}, raccourciId: '' }); if (onChange) onChange(); } return; }
-      if (+j.version === cur.version) return;
-      featSave(featFromFile(j)); if (onChange) onChange();
-    }).catch(function () {});
-}
 /* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
 function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
 function profilValide() {
@@ -1737,17 +1718,7 @@ function ssAlerts() {
   if (SS.catErr) a.push('<div class="alert">' + SS.catErr + '</div>');
   return a.length ? '<div class="alerts">' + a.join('') + '</div>' : '';
 }
-function vSsSeason() {
-  var f = SS.newSeason || (SS.newSeason = { nom: 'Saison ' + new Date().getFullYear(), depot: '' });
-  var pdvs = SS.cat ? SS.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
-  if (!f.depot) { var spy = pdvs.filter(function (p) { return /spy/i.test(p.nom); })[0] || pdvs[0]; f.depot = spy ? spy.id : ''; }
-  var h = '<section><h3>' + (SS.seasons.length ? 'Nouvelle saison' : 'Créer le stock de la saison') + '</h3><p class="lead">Un stock par saison. Toutes les livraisons de l’année s’y ajoutent ; les articles sont stockés au stand choisi ci-dessous.</p>';
-  if (!pdvs.length) return h + '<p class="empty">Les points de vente viennent du catalogue de la Caisse, qui n’a pas pu être lu. Vérifiez la connexion, puis « Actualiser ».</p><button class="btn" data-ss="reload">Actualiser</button></section>';
-  return h + '<form class="ssform" data-ss-form="season">' +
-    '<label class="fl" for="ssNom">Nom de la saison</label><input type="text" id="ssNom" required value="' + esc(f.nom) + '">' +
-    '<label class="fl" for="ssDepot">Stand de stockage (stock de base)</label><select id="ssDepot">' + pdvs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.depot === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>'; }).join('') + '</select>' +
-    '<div class="cbtns"><button class="pick" type="submit">Créer la saison</button>' + (SS.cur ? '<button class="btn" type="button" data-ss="view" data-v="stands">Annuler</button>' : '') + '</div></form></section>';
-}
+/* vSsSeason : redéfinie plus loin */
 function ssActs() { return '<div class="cbtns"><button class="pick" data-ss="newLiv">+ Livraison</button><button class="pick" data-ss="newTr">+ Transfert</button></div>'; }
 function svLine(doc, C) {
   if (!getToken()) return '<p class="hint">Ventes non déduites : déverrouillez l’appareil pour lire les fichiers de ventes.</p>';
@@ -1898,17 +1869,7 @@ function ssSubmitLiv(force) {
   if (tr) { toast(old ? 'Transfert modifié' : 'Transfert enregistré : ' + ssPcs(Object.keys(lignes).reduce(function (s, a) { return s + lignes[a]; }, 0)) + ' vers ' + ssStandName(doc, f.vers)); return; }
   toast(old ? 'Livraison modifiée' : 'Livraison enregistrée : ' + ssPcs(Object.keys(lignes).reduce(function (s, a) { return s + lignes[a]; }, 0)));
 }
-function ssSubmitSeason() {
-  var nom = (document.getElementById('ssNom').value || '').trim(), dep = document.getElementById('ssDepot').value;
-  if (!nom) { toast('Indiquez le nom de la saison'); return; }
-  var id = slug(nom, 32);
-  if (SS.seasons.some(function (s) { return s.id === id; })) { toast('Une saison « ' + nom + ' » existe déjà'); return; }
-  var p = SS.cat.pointsDeVente.filter(function (x) { return x.id === dep; })[0] || { id: dep, nom: dep }, now = new Date().toISOString();
-  var doc = { format: SS_FMT, formatVersion: 1, id: id, nom: nom, creeLe: now, majLe: now, majPar: 'admin', depot: { id: p.id, nom: p.nom }, articles: {}, mouvements: {} };
-  SS.seasons.unshift({ id: id, doc: doc, sha: null, local: true });
-  SS.cur = { id: id, doc: doc, sha: null, ops: [], isNew: true, err: null, saving: false };
-  SS.view = 'stands'; SS.newSeason = null; ssPersist(); ssSave();
-}
+/* ssSubmitSeason : redéfinie plus loin */
 /* Article absent du catalogue : ajouté directement au catalogue publié de la Caisse */
 function ssAddArticle() {
   var na = SS.form.na, lib = (na.libelle || '').trim(), prix = parsePrice(na.prix), newCat = (na.newCat || '').trim();
@@ -3291,32 +3252,8 @@ function renderSapOffres() {
   }).join('') + '<p class="hint">Sur la tablette, la remise est appliquée automatiquement (une ligne « offre » séparée sur le ticket et dans la vente) tant qu’il reste des pièces en offre, puis l’offre s’arrête. Il sort du stock comme une vente. Les caisses appliquent les offres après leur mise à jour.</p></section>';
   el.innerHTML = band + '<main>' + main + h + '</main>' + vToast();
 }
-function vOfForm() {
-  var f = OF.form, prods = ofProducts(), pdvs = OF.cat ? OF.cat.pointsDeVente.filter(function (p) { return p.actif !== false; }) : [];
-  function fld(lab, k, val, extra, req) { return '<label class="fl" for="of-' + k + '">' + lab + (req ? '<span class="req" aria-hidden="true"> *</span>' : '') + '</label><input type="text" id="of-' + k + '" data-off="' + k + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + ' autocomplete="off">'; }
-  return '<section class="coform"><h3>' + (f.id ? 'Modifier l’offre' : 'Nouvelle offre') + '</h3>' +
-    fld('Libellé (imprimé sur le ticket)', 'libelle', f.libelle, ' placeholder="Ex. Gobelet offert"', true) +
-    '<div class="cogrid"><div><label class="fl" for="of-produitId">Article offert<span class="req" aria-hidden="true"> *</span></label><select id="of-produitId" data-off="produitId">' + (f.produitId ? '' : '<option value="" selected>— Choisir l’article —</option>') + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.produitId === p.id ? ' selected' : '') + '>' + esc(p.libelle) + ' (' + money(p.prix) + ')</option>'; }).join('') + '</select></div>' +
-    '<div><label class="fl" for="of-pdv">Stand<span class="req" aria-hidden="true"> *</span></label><select id="of-pdv" data-off="pdv">' + (f.pdv ? '' : '<option value="" selected>— Choisir le stand —</option>') + pdvs.map(function (p) { return '<option value="' + esc(p.id) + '"' + (f.pdv === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>'; }).join('') + '</select></div></div>' +
-    '<div class="cogrid"><div>' + fld('Nombre offert au total', 'quantite', f.quantite, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div><div>' + fld('Au plus par vente', 'maxParVente', f.maxParVente, ' inputmode="numeric" placeholder="Vide = sans limite"') + '</div></div>' +
-    '<div class="cogrid"><div><label class="fl" for="of-du">Du (facultatif)</label><input type="date" id="of-du" data-off="du" value="' + esc(f.du) + '"></div><div><label class="fl" for="of-au">Au (facultatif)</label><input type="date" id="of-au" data-off="au" value="' + esc(f.au) + '"></div></div>' +
-    '<label class="tkchk"><input type="checkbox" data-off="actif"' + (f.actif ? ' checked' : '') + '> Offre active</label>' +
-    '<p class="reqnote"><span class="req">*</span> champ obligatoire</p>' +
-    '<div class="cbtns" style="margin-top:18px"><button class="pick" data-of="save"' + (OF.busy ? ' disabled' : '') + '>' + (OF.busy ? 'Publication…' : 'Enregistrer et publier') + '</button><button class="btn" data-of="cancel">Annuler</button></div></section>';
-}
-function ofSave() {
-  var f = OF.form, lib = (f.libelle || '').trim();
-  if (!lib) { toast('Indiquez le libellé'); return; }
-  if (!f.produitId || !f.pdv) { toast('Choisissez l’article et le stand'); return; }
-  var q = String(f.quantite || '').trim(), m = String(f.maxParVente || '').trim();
-  if ((q && !/^\d+$/.test(q)) || (m && !/^\d+$/.test(m)) || q === '0' || m === '0') { toast('Nombres entiers positifs (ou vide)'); return; }
-  if (f.du && f.au && f.au < f.du) { toast('La date de fin est avant le début'); return; }
-  var pd = (OF.cat.pointsDeVente.filter(function (p) { return p.id === f.pdv; })[0]) || { id: f.pdv, nom: f.pdv }, pr = ofProducts().filter(function (p) { return p.id === f.produitId; })[0];
-  var o = { id: f.id || 'offre-' + slug(pd.nom + '-' + (pr ? pr.libelle : f.produitId), 30) + '-' + Math.random().toString(36).slice(2, 6), libelle: lib, produitId: f.produitId, pdv: { id: pd.id, nom: pd.nom },
-    quantite: q ? +q : null, maxParVente: m ? +m : null, du: f.du || '', au: f.au || '', actif: !!f.actif, prixNormal: pr ? pr.prix : null, creeLe: f.creeLe || new Date().toISOString() };
-  var list = OF.list.filter(function (x) { return x.id !== o.id; }).concat([o]);
-  ofPublish(list, (f.id ? 'modification ' : 'nouvelle offre ') + lib);
-}
+/* vOfForm : redéfinie plus loin */
+/* ofSave : redéfinie plus loin */
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-of]'); if (!b || b.disabled) return;
   var a = b.getAttribute('data-of'), v = b.getAttribute('data-v');
@@ -4145,7 +4082,7 @@ function soirConv(d, ctx) {
   return { format: 'agri-garden-caisse/ventes', formatVersion: 1, date: d.soiree, pointDeVente: pdv, miseAJour: d.miseAJour || '', convertiDe: 'soiree', ventes: ventes };
 }
 
-/* =============== v36 : heure de la journée, offres (tous les stands, article ou catégorie, % ou €), réserve, champs de facture =============== */
+/* =============== Journée de vente personnalisée (v36) : heure de début et de fin =============== */
 function vJourDebut(cfg) {
   var h = jourDebut(cfg), o = '';
   for (var i = 0; i < 24; i++) o += '<option value="' + i + '"' + (i === h ? ' selected' : '') + '>' + i + ' h</option>';
@@ -4153,7 +4090,6 @@ function vJourDebut(cfg) {
     '<p class="hint" style="margin:4px 0 0">Une journée va de ' + h + ' h à ' + h + ' h le lendemain' + (h ? ' : une vente à ' + Math.max(0, h - 1) + ' h 30 compte dans la veille.' : ' (comme minuit → minuit).') + '</p>';
 }
 document.addEventListener('change', function (e) { if (e.target && e.target.id === 'featJour') { var c = featCfg(); c.jourDebut = +e.target.value; featChanged(c); render(); } });
-
 /* ---------- Offres ---------- */
 function ofCats() { return OF.cat ? OF.cat.categories.filter(function (k) { return k.actif !== false && (k.produits || []).some(function (p) { return !isLivProduct(p); }); }).map(function (k) { return { id: k.id, nom: k.nom }; }) : []; }
 function ofCatName(id) { var k = ofCats().filter(function (x) { return x.id === id; })[0]; return k ? k.nom : id; }
@@ -4200,7 +4136,6 @@ function ofSave() {
   var list = OF.list.filter(function (x) { return x.id !== o.id; }).concat([o]);
   ofPublish(list, (f.id ? 'modification ' : 'nouvelle offre ') + lib);
 }
-
 /* ---------- Stock : lieu de stockage = un stand ou une réserve ---------- */
 function vSsSeason() {
   var f = SS.newSeason || (SS.newSeason = { nom: 'Saison ' + new Date().getFullYear(), depot: '', reserve: 'Réserve' });
@@ -4233,7 +4168,6 @@ function ssSubmitSeason() {
   SS.cur = { id: id, doc: doc, sha: null, ops: [], isNew: true, err: null, saving: false };
   SS.view = 'stands'; SS.newSeason = null; ssPersist(); ssSave();
 }
-
 /* ---------- Paramètres › Factures : informations demandées au client ---------- */
 var FCH = { d: null };
 function fchDraft() { if (!FCH.d) FCH.d = facChamps(featCfg()).map(function (x) { return { id: x.id, titre: x.titre, type: x.type || 'texte', oblig: !!x.oblig }; }); return FCH.d; }

@@ -1,4 +1,4 @@
-/* caisse · caisse · v41 — code commun à tous les amis */
+/* caisse · caisse · v42 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -172,11 +172,6 @@ if (document.body) setTimeout(caisseUnlockScreen, 0); else document.addEventList
   };
 })();
 
-/* Catalogue de secours de la Caisse Soirée (structure seulement) : la vente reste bloquée tant que le catalogue publié n'est pas chargé */
-var SOIREE_CAT_VIDE = { format: 'chlorophylle-caisse/catalogue', formatVersion: 1, version: 0, date: '', soiree: 'Soirée',
-  entrees: [{ id: 'entree', libelle: 'Entrée', prix: 0, ordre: 1, actif: true, compte: 'personne' }], tickets: { prixCase: 1, casesParCarte: 10 },
-  prevente: { modele: '^(?:.*[?&]q=)?([0-9a-fA-F]{32})(?:&.*)?$', description: 'Code de 32 caractères (0-9 a-f), seul ou dans un lien …?q=CODE' },
-  boissons: [{ id: 'boissons', nom: 'Boissons', ordre: 1, actif: true, produits: [{ id: 'boisson', libelle: 'Boisson', format: 'verre', cases: 1, ordre: 1, actif: true }] }] };
 
 /* ---------- Fonctionnalités activables (Admin › Paramètres) ----------
    Réglage publié par l'Admin (config.json) : l'Admin l'écrit, la Caisse et la Caisse Soirée le lisent
@@ -246,8 +241,6 @@ function featProfileCur() { if (APP_ID === 'admin') return null; var ch = profil
 function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut'; }
 /* v35 : fonctionnalités regroupées (anciens identifiants gardés dans le code) ; stock : un seul interrupteur + type (stands / comptage) */
 var FEAT_ALIAS = { mouvements: 'fond', decompte: 'fond', gestionLivraisons: 'livraison' }, FEAT_TOUJOURS = { historiqueAdmin: 1 };
-function stockOwn(f) { return featOwnIn(f, 'stock') || (f && f.stockEvenement === true); }
-function stockMode(f) { var m = featCfg().stockMode; if (m === 'stands' || m === 'comptage') return m; return f && f.stockEvenement === true && f.stock === false ? 'comptage' : 'stands'; }
 function stockMigre(c) { if (c.stockMode) { var f = c.f || (c.f = {}), se = featOn(f, 'stockEvenement'), st = featOn(f, 'stock'); f.stockEvenement = se; f.stock = st; delete c.stockMode; } return c; }
 function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; if (id === 'entrees' && f && f.entrees == null && f.preventes === true) return true; /* v36 : réglage d'avant (préventes actives) → entrées actives */ var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
 function featOn(f, id) {
@@ -276,18 +269,6 @@ function featFile(c, version) {
 }
 /* config.json lu (caisses) → copie locale du réglage */
 function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
-/* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
-function featFetch(onChange) {
-  if (navigator.onLine === false) return;
-  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(function (j) {
-      var cur = featCfg();
-      if (!j || j.format !== CONFIG_FMT) { if (!j && cur.version) { featSave({ f: {}, raccourciId: '' }); if (onChange) onChange(); } return; }
-      if (+j.version === cur.version) return;
-      featSave(featFromFile(j)); if (onChange) onChange();
-    }).catch(function () {});
-}
 /* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
 function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
 function profilValide() {
@@ -591,7 +572,7 @@ function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.t
 function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
 function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
 
-var APP_VERSION = 'v41'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v42'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -624,7 +605,7 @@ function sha256Hex(t) { return crypto.subtle.digest('SHA-256', new TextEncoder()
 /* Livraison : nom, adresse et téléphone obligatoires (ticket vendeur à joindre à la marchandise).
    Facture : société, adresse, TVA, e-mail ; payée au stand ou non (vente « à facturer », sans encaissement). */
 function livValid(x) { return !!(x && (x.nom || '').trim() && (x.adresse || '').trim() && (x.telephone || '').replace(/\D/g, '').length >= 8); }
-function facValid(x) { return !!(x && (x.societe || '').trim() && (x.adresse || '').trim() && (x.tva || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((x.email || '').trim())); }
+/* facValid : redéfinie plus loin */
 function unpaid(v) { return !!(v && v.facture && v.facture.payee === false); }
 function dueOf(v) { return r2(Math.max(0, v.total - (Number(v.paiement.cash) || 0) - (Number(v.paiement.bancontact) || 0))); }
 function cartHasDelivery() { return S.cart.some(function (l) { return isDeliveryId(l.produitId); }); }
@@ -635,11 +616,7 @@ function shortcutProduct() {
   return r;
 }
 function isDeliveryId(pid) { var d = deliveryProduct(); return !!(d && pid && d.p.id === pid); }
-function visibleCats() {
-  return CATALOGUE.categories.map(function (k) {
-    return Object.assign({}, k, { produits: k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }) });
-  }).filter(function (k) { return k.produits.length; });
-}
+/* visibleCats : redéfinie plus loin */
 
 
 // Vérifie un catalogue et le prépare pour la caisse (filtre "actif", trie par "ordre").
@@ -803,8 +780,8 @@ function persist(noSync) {
   } catch (e) { S.modal = 'storage'; S.menu = false; refreshUsage(); return false; }
 }
 
-function lineTotal(l) { return applyDisc(l.price * (l.qty - (l._free || 0)), l.disc); } // pièces offertes (offre) non comptées
-function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l); }, 0); }
+function lineTotal(l) { return applyDisc(l.price * (l.qty - (l._free || 0)), l.disc); }
+/* subtotal : redéfinie plus loin */
 function total() { return applyDisc(up5(subtotal()), S.ticketDisc); }
 function payTotal() { return S.cmdPay ? S.cmdPay.reste : total(); }
 function today() { var d = new Date(); if (typeof FEAT === 'function' && FEAT('apresMinuit') && d.getHours() < jourCoupure()) d.setDate(d.getDate() - 1); return isoDate(d); } // v33 : option « Journée jusqu’à 6 h du matin »
@@ -1910,14 +1887,7 @@ var OFR_KEY = STORE_KEY + '-offres';
 var OFC = null; // { version, offres }
 try { OFC = JSON.parse(localStorage.getItem(OFR_KEY) || 'null'); if (!OFC || !Array.isArray(OFC.offres)) OFC = null; } catch (e) { OFC = null; }
 function ofNum(x) { if (x === null || x === undefined || x === '') return null; var n = Number(x); return isFinite(n) && n >= 0 ? Math.floor(n) : null; }
-function activeOffers() {
-  if (!FEAT('offres') || !OFC || !S.placeId) return []; // offres : fonctionnalité (v23)
-  var t = today();
-  return OFC.offres.filter(function (o) {
-    return o && typeof o === 'object' && o.actif === true && o.id && o.produitId && o.pdv && o.pdv.id === S.placeId &&
-      (!o.du || t >= o.du) && (!o.au || t <= o.au);
-  });
-}
+/* activeOffers : redéfinie plus loin */
 /* Par jour, le résumé le plus récent : fichiers du dépôt (stock du stand) puis ventes gardées sur la tablette */
 function salesBestByDay() {
   var best = {};
@@ -1930,20 +1900,9 @@ function salesBestByDay() {
 }
 function offerGiven(id) { var b = salesBestByDay(), n = 0; Object.keys(b).forEach(function (d) { n += ((b[d].of || {})[id]) || 0; }); return n; }
 function offerLeft(o) { var q = ofNum(o.quantite); return q == null ? Infinity : Math.max(0, q - offerGiven(o.id)); }
-/* Répartit les pièces offertes dans le panier (l._free, l._offre) ; refait à chaque rendu et à la validation */
-function applyOffers() {
-  S.cart.forEach(function (l) { l._free = 0; l._offre = null; });
-  if (S.after) return; // livraison après coup / paiement d'une vente : pas d'offre
-  activeOffers().forEach(function (o) {
-    var mx = ofNum(o.maxParVente), avail = Math.min(offerLeft(o), mx == null ? Infinity : mx);
-    S.cart.forEach(function (l) {
-      if (avail <= 0 || l._offre || l.produitId !== o.produitId) return;
-      var n = Math.min(l.qty, avail); if (n > 0) { l._free = n; l._offre = o; avail -= n; }
-    });
-  });
-}
-function offerFor(pid) { return activeOffers().filter(function (o) { return o.produitId === pid; })[0] || null; }
-function offerTxt(o) { var left = offerLeft(o); return left === Infinity ? 'Offre en cours' : left > 0 ? 'Offre : ' + left + ' offerte' + (left > 1 ? 's' : '') + ' restante' + (left > 1 ? 's' : '') : 'Offre terminée'; }
+/* applyOffers : redéfinie plus loin */
+/* offerFor : redéfinie plus loin */
+/* offerTxt : redéfinie plus loin */
 function loadOffres(manual) {
   if (navigator.onLine === false) return;
   fetch('offres.json?t=' + Date.now(), { cache: 'no-store' })
@@ -3101,21 +3060,7 @@ function vLiv() {
     (S.livMsg ? '<div class="result ko" style="display:block;font-size:16px">' + esc(S.livMsg) + '</div>' : '') +
     '<div class="actions"><button class="btn" data-a="close">Retour</button><button class="btn btn-primary" data-a="livSave">' + go + '</button></div></div></div>';
 }
-function vFac() {
-  var cart = S.facCtx === 'cart', o = cart ? null : findSale((S.facCtx || '').split('|')[1]);
-  return '<div class="overlay"><div class="modal" style="width:min(600px,96vw)" data-keep="fac"><h2>À facturer</h2>' +
-    '<div class="sub">La facture sera établie plus tard avec ces données.' + (o ? ' Vente n° ' + esc(saleNum(o.v.id)) + ' de ' + o.v.horodatage.slice(11, 16) + '.' : '') + '</div>' +
-    '<label class="f">Nom de la société<input type="text" data-f="fSoc" value="' + esc(S.fSoc || '') + '" autocomplete="off"></label>' +
-    '<label class="f">Adresse de la société<input type="text" data-f="fFAdr" value="' + esc(S.fFAdr || '') + '" placeholder="Rue, numéro, code postal, localité" autocomplete="off"></label>' +
-    '<label class="f">Numéro de TVA<input type="text" data-f="fTva" value="' + esc(S.fTva || '') + '" placeholder="BE 0123.456.789" autocomplete="off" autocapitalize="characters"></label>' +
-    '<label class="f">Adresse e-mail<input type="text" inputmode="email" data-f="fMail" value="' + esc(S.fMail || '') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
-    (cart ? '<div class="sub" style="font-weight:700">Le client paie-t-il maintenant ?</div><div class="grid2">' +
-      '<button class="choice' + (S.fPaye === true ? ' on' : '') + '" data-a="facPaye" data-v="1">Payé maintenant</button>' +
-      '<button class="choice' + (S.fPaye === false ? ' on' : '') + '" data-a="facPaye" data-v="0">Non payé (à facturer)</button></div>'
-      : '<div class="sub">' + (o && unpaid(o.v) ? 'Vente non payée : bouton <strong>Encaisser</strong> dans l\u2019Historique si le client paie au stand.' : 'Vente déjà payée.') + '</div>') +
-    (S.facMsg ? '<div class="result ko" style="display:block;font-size:16px">' + esc(S.facMsg) + '</div>' : '') +
-    '<div class="actions">' + (cart && S.cartFac ? '<button class="btn btn-danger" data-a="facRemove">Retirer</button>' : '') + '<button class="btn" data-a="close">Retour</button><button class="btn btn-primary" data-a="facSave">Enregistrer</button></div></div></div>';
-}
+/* vFac : redéfinie plus loin */
 function vFree() {
   return '<div class="overlay"><div class="modal"><h2>Article libre</h2>' +
     '<label class="f">Libellé<input type="text" data-f="freeLabel" value="' + esc(S.freeLabel) + '" placeholder="ex. Article abîmé" autocomplete="off"></label>' +
@@ -3392,7 +3337,7 @@ Object.assign(A, {
   scanOk: function () { var s = S.scan; if (s && s.state === 'count') pvRecord(s.code, s.anomalie, s.n); }
 });
 
-/* =============== v36 : offres (tous les stands, article ou catégorie, remise % ou €), paiement sans cash, champs de facture =============== */
+/* =============== Offres (v36) : tous les stands, article ou catégorie, remise en % ou en € =============== */
 function catIdOfPid(pid) { var r = null; if (CATALOGUE && pid) CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (p.id === pid) r = k.id; }); }); return r; }
 function offMatch(o, pid) { return !!pid && (o.categorieId ? catIdOfPid(pid) === o.categorieId : o.produitId === pid); }
 function activeOffers() {
@@ -3423,7 +3368,6 @@ function ofCartTxt(l) {
 }
 function ofFreeTot(l) { return l._free && l._offre ? ofPrice(l._offre, l.price) * l._free : 0; }
 function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTotal(l) + ofFreeTot(l); }, 0); }
-
 /* Paiement : un seul mode actif (cash ou Bancontact) → choisi d'office */
 (function () {
   var op = A.openPay;
@@ -3432,7 +3376,6 @@ function subtotal() { return S.cart.reduce(function (a, l) { return a + lineTota
     if (!S.payMode) { var m = [FEAT('cash') ? 'cash' : null, FEAT('bancontact') ? 'bc' : null].filter(Boolean); if (m.length === 1) S.payMode = m[0]; }
   };
 })();
-
 /* Facture : champs choisis dans l'Admin (Paramètres › Factures) */
 function facVal(src, id) { if (!src) return ''; if (src[id] != null) return String(src[id]); var c = (src.champs || []).filter(function (x) { return x.id === id; })[0]; return c ? String(c.valeur || '') : ''; }
 function facErr(x) {
