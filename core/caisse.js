@@ -1,4 +1,4 @@
-/* caisse · caisse · v40 — code commun à tous les amis */
+/* caisse · caisse · v41 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -591,7 +591,7 @@ function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.t
 function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
 function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
 
-var APP_VERSION = 'v40'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v41'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2986,7 +2986,7 @@ function vCmd() {
   return html + '</div>';
 }
 function vPosPhone(d, p) {
-  return '<div class="full"><div class="header"><img src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '"><div class="place hplace"><span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + vAutoMini('<br>') + vPrMini('<br>') + '</span></div>' +
+  return '<div class="full"><div class="header"><img class="hlogo" data-a="goHome" role="button" title="Retour à l’accueil" src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '"><div class="place hplace"><span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + vAutoMini('<br>') + vPrMini('<br>') + '</span></div>' +
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' +
     '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +
     '<div class="subbar"><div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button>' + vCmdTab() + '</div></div>' +
@@ -2997,7 +2997,7 @@ function vPosPhone(d, p) {
 function vPos() {
   var d = new Date(), p = findPlace(S.placeId);
   if (PHONE) return vPosPhone(d, p);
-  return '<div class="full"><div class="header"><img src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '">' +
+  return '<div class="full"><div class="header"><img class="hlogo" data-a="goHome" role="button" title="Retour à l’accueil" src="' + themeLogoCaisse() + '" alt="' + esc(themeGet().nom) + '">' +
     '<div class="seg"><button class="' + (S.tab === 'caisse' ? 'on' : '') + '" data-a="tab" data-v="caisse">Caisse</button><button class="' + (S.tab === 'hist' ? 'on' : '') + '" data-a="tab" data-v="hist">Historique</button>' + vCmdTab() + '</div>' +
     '<div style="flex:1"></div><div class="place">' + ICON_PIN + '<span>' + esc(p ? p.nom : '') + ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + vAutoMini('<br>') + vPrMini(ghConfigured() ? ' · ' : '<br>') + '</span></div>' +
     '<button class="iconbtn" data-a="toggleTheme" aria-label="' + (isDark() ? 'Mode clair' : 'Mode sombre') + '">' + (isDark() ? ICON_SUN : ICON_MOON) + '</button>' + '<button class="iconbtn" data-a="toggleMenu" aria-label="Menu">' + ICON_DOTS + '</button></div>' +

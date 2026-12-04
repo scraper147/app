@@ -1,4 +1,4 @@
-/* caisse · admin · v40 — code commun à tous les amis */
+/* caisse · admin · v41 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -1377,7 +1377,7 @@ function featApply() {
   if (!SUBS.sapin.some(function (x) { return x.id === SUB.sapin; })) SUB.sapin = 'catalogue';
   /* caisse simple : Gestion d’événement ; caisse complexe (soirée) : Gestion de la soirée (catalogue, stock, bilan de la Caisse Soirée) */
   MODULES = MODULES_ALL.filter(function (m) { return SOIREE ? m.id !== 'sapin' : m.id !== 'chloro'; });
-  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return (!SOIREE || x.id !== 'ticket' || FEAT('imprimante')) && (x.id !== 'factures' || FEAT('facture')); });
+  SUBS.parametres = SUBS_PAR_ALL.filter(function (x) { return (x.id !== 'ticket' || FEAT('imprimante')) && (x.id !== 'factures' || FEAT('facture')); });
   if (!SUBS.parametres.some(function (x) { return x.id === SUB.parametres; })) SUB.parametres = 'apparence';
   if (MOD !== 'accueil' && !modById(MOD)) MOD = 'accueil';
 }
