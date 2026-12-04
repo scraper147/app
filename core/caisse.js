@@ -1,4 +1,4 @@
-/* caisse · caisse · v42 — code commun à tous les amis */
+/* caisse · caisse · v43 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -264,11 +264,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), livraisonPrix: livPrix(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, livraisonPrix: +j.livraisonPrix || 0, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
 function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
 function profilValide() {
@@ -572,7 +572,10 @@ function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.t
 function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
 function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
 
-var APP_VERSION = 'v42'; // à monter en même temps que le cache de sw.js
+/* v43 : frais de livraison quand le catalogue n'a pas d'article « Livraison » */
+function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0 ? Math.round(v * 100) / 100 : 0; }
+
+var APP_VERSION = 'v43'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -588,11 +591,7 @@ var CAT_KEY = KP + 'caisse-catalogue'; // propre à chaque caisse
    catégorie (par exemple une catégorie « Services »). Il n'apparaît pas dans les tuiles : bouton « Livraison » dans le
    panier (à côté de « Remise ticket »), une seule fois par vente ; aussi depuis l'Historique (livraison après coup). Sans cet article dans le catalogue, le bouton est masqué. */
 function isDeliveryLabel(t) { if (!FEAT('livraison')) return false; var s = slug(t); return s === 'livraison' || s === 'frais-de-livraison'; }
-function deliveryProduct() { if (!FEAT('livraison')) return null;
-  var r = null;
-  if (CATALOGUE) CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (!r && isDeliveryLabel(p.libelle)) r = { p: p, cat: k }; }); });
-  return r;
-}
+/* deliveryProduct : redéfinie plus loin */
 /* Raccourci à côté des onglets (à la place de « + Article libre », qui passe dans le menu ⋮) : un article du catalogue,
    désigné par son identifiant. S'il est absent ou désactivé dans le catalogue, le bouton « + Article libre » revient à sa place. */
 var RACCOURCI_ID = ''; // réglé dans Admin › Paramètres › Fonctionnalités (raccourciId)
@@ -3482,6 +3481,18 @@ function vEntCounters() {
   var r = entStats();
   function k(lab, n) { return '<div class="entk"><span>' + lab + '</span><b>' + n + '</b></div>'; }
   return '<div class="entks">' + k('Entrées ce soir', r.tot) + k('Payantes', r.pay) + (FEAT('preventes') ? k('Préventes QR', r.pv) : '') + k('Tables VIP', r.tab) + '</div>';
+}
+
+/* =============== Livraison (v43) : bouton Livraison même sans article « Livraison » dans le catalogue =============== */
+/* Article du catalogue nommé « Livraison » ou « Frais de livraison » s'il existe ; sinon article interne, au prix réglé dans l'Admin (config.livraisonPrix). */
+var LIV_INTERNE = { p: { id: '_livraison', libelle: 'Livraison', prix: 0 }, cat: { id: '_livraison', nom: 'Livraison', prefixe: false, produits: [] } };
+function deliveryProduct() {
+  if (!FEAT('livraison')) return null;
+  var r = null;
+  if (CATALOGUE) CATALOGUE.categories.forEach(function (k) { k.produits.forEach(function (p) { if (!r && isDeliveryLabel(p.libelle)) r = { p: p, cat: k }; }); });
+  if (r) return r;
+  LIV_INTERNE.p.prix = livPrix();
+  return LIV_INTERNE;
 }
 
 function render() {

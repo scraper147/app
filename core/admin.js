@@ -1,4 +1,4 @@
-/* caisse · admin · v42 — code commun à tous les amis */
+/* caisse · admin · v43 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -264,11 +264,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, jourDebut: jourDebut(c), livraisonPrix: livPrix(c), facChamps: Array.isArray(c.facChamps) ? c.facChamps : null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, jourDebut: j.jourDebut != null ? +j.jourDebut : 6, livraisonPrix: +j.livraisonPrix || 0, facChamps: Array.isArray(j.facChamps) ? j.facChamps : null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* ---------- Choix du profil au lancement des caisses (retenu sur la tablette ; « Changer de profil » dans le menu) ---------- */
 function profilsOn() { return APP_ID !== 'admin' && featProfiles().length > 0; }
 function profilValide() {
@@ -571,6 +571,9 @@ function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.t
 /* v40 : logo de la page d'accueil (logo de l'app, autre image ou aucun) et logo de la barre de la caisse (logo de l'app ou autre image) */
 function themeLogoAccueil() { var t = themeGet(); return t.logoAcc === 'aucun' ? '' : t.logoAcc === 'image' && t.logoAccImg ? t.logoAccImg : themeLogo('full'); }
 function themeLogoCaisse() { var t = themeGet(); return t.logoCaisse === 'image' && t.logoCaisseImg ? t.logoCaisseImg : themeLogo('text'); }
+
+/* v43 : frais de livraison quand le catalogue n'a pas d'article « Livraison » */
+function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0 ? Math.round(v * 100) / 100 : 0; }
 
 try { if (!localStorage.getItem(KP + 'admin-gh-token')) { localStorage.setItem(KP + 'admin-gh-token', 'jeton'); localStorage.setItem(KP + 'admin-gh-tokens', '["jeton"]'); } } catch (e) {}
 var LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIiB2aWV3Qm94PSIwIDAgMTAwIDEwMCI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxMDAiIHJ4PSIyMCIgZmlsbD0iIzJGNUQ4QSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxyZWN0IHg9IjE0IiB5PSI0MCIgd2lkdGg9IjcyIiBoZWlnaHQ9IjQ0IiByeD0iOCIvPjxwYXRoIGQ9Ik0yNiA0MFYyMmg0OHYxOCIvPjxwYXRoIGQ9Ik0zNCAzMGgzMiIvPjxwYXRoIGQ9Ik0yOCA1OGgxMk00OCA1OGgxMk0yOCA3MGgxMk00OCA3MGgxMiIvPjxwYXRoIGQ9Ik02OCA1OGg2djEyaC02eiIvPjwvZz48L3N2Zz4='; // icône de la caisse
@@ -4242,6 +4245,21 @@ function entInit(d) {
   return pid;
 }
 
+/* =============== Livraison (v43) : frais de livraison réglés dans les fonctionnalités =============== */
+function livCatItem() { var r = null; thCatList().forEach(function (k) { (k.produits || []).forEach(function (p) { if (!r && p.actif !== false && isLivProduct(p)) r = p; }); }); return r; }
+function vLivPrix(cfg) {
+  var p = livCatItem();
+  if (p) return '<p class="hint" style="margin:0">Frais de livraison : article « ' + esc(p.libelle) + ' » du catalogue (' + money(+p.prix || 0) + '), modifiable dans Gestion d’événement › Catalogue.</p>';
+  return '<label class="fl" for="featLivPrix" style="margin:0">Frais de livraison (€)</label> <input type="text" inputmode="decimal" id="featLivPrix" class="featsel" style="width:110px" value="' + String(livPrix(cfg)).replace('.', ',') + '">' +
+    '<p class="hint" style="margin:4px 0 0">Ajoutés au panier par le bouton Livraison de la caisse (0 = livraison gratuite).</p>';
+}
+document.addEventListener('change', function (e) {
+  if (!e.target || e.target.id !== 'featLivPrix') return;
+  var v = +String(e.target.value).replace(',', '.').replace(/[^\d.]/g, '');
+  if (!(v >= 0) || isNaN(v)) { toast('Montant non valide'); return; }
+  var c = featCfg(); c.livraisonPrix = Math.round(v * 100) / 100; featChanged(c);
+});
+
 function catInput(el) {
   var f = el.getAttribute('data-cf'), ci = +el.getAttribute('data-ci'), pi = +el.getAttribute('data-pi'), i = +el.getAttribute('data-i'), d = CAT.data, val = el.type === 'checkbox' ? el.checked : el.value;
   if (soJetInput(f, el, d)) { catSoftRefresh(); return; }
@@ -4663,7 +4681,7 @@ function vFeatures() {
     '<div class="featgrid">' + FEATURES.map(function (g) {
       return '<div class="featg"><h4>' + esc(g.nom) + '</h4>' + g.items.filter(function (it) { return it.id !== 'soiree'; }).map(function (it) {
         var own = it.id === 'stock' || it.id === 'stockEvenement' ? featOn(cfg.f, it.id) : featOwnIn(cfg.f, it.id), dep = featDep(cfg.f, it), eff = featOn(cfg.f, it.id);
-        var extra = it.id === 'entrees' && own ? '<p class="hint" style="margin:0">Types d’entrée et prix : Gestion d’événement › Entrées. Sur la caisse : tuile « Entrées » sur la page d’accueil.</p>' : it.id === 'apresMinuit' && own ? vJourDebut(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
+        var extra = it.id === 'livraison' && own ? vLivPrix(cfg) : it.id === 'entrees' && own ? '<p class="hint" style="margin:0">Types d’entrée et prix : Gestion d’événement › Entrées. Sur la caisse : tuile « Entrées » sur la page d’accueil.</p>' : it.id === 'apresMinuit' && own ? vJourDebut(cfg) : it.id === 'raccourci' && own ? '<select id="featRac" class="featsel"><option value="">— choisir l’article —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (cfg.raccourciId === p.id ? ' selected' : '') + '>' + esc(p.t) + '</option>'; }).join('') + '</select>' + ' <button class="btn sm" data-p="catRefresh" title="Relire le catalogue publié">Actualiser</button>' + (prods.length ? '' : '<span class="faint"> (publiez d’abord un catalogue)</span>') : '';
         return '<label class="featit' + (dep ? ' dep' : '') + '"><input type="checkbox" data-p="feat" data-v="' + it.id + '"' + (own ? ' checked' : '') + (dep ? ' disabled' : '') + '><span><b>' + esc(it.nom) + '</b>' +
           (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + (dep ? '<small class="warnt">' + featDepTxt(it, (typeof f !== 'undefined' && f) || cfg.f) + '</small>' : own && !eff && it.id === 'raccourci' ? '<small class="warnt">Choisissez l’article.</small>' : '') + '</span></label>' + (extra ? '<div style="padding:0 0 8px 30px">' + extra + '</div>' : '');
       }).join('') + '</div>';
