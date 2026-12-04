@@ -1,4 +1,4 @@
-/* caisse · caisse · v36 — code commun à tous les amis */
+/* caisse · caisse · v37 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -587,7 +587,7 @@ function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 
 function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
 function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
 
-var APP_VERSION = 'v36'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v37'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2622,7 +2622,7 @@ function vHome() {
       ? '<button class="btn btn-primary btn-big" data-a="goSetup">Configurer la tablette</button>' +
         '<div class="sub">' + (S.catLoading ? 'Chargement du catalogue…' : 'Catalogue introuvable : connectez la tablette à internet et rouvrez l\u2019app. Le fichier catalogue.json doit avoir été publié par l\u2019app Admin.') + '</div>'
       : p
-      ? '<button class="btn btn-primary btn-big" data-a="openPos">' + (opened ? 'Reprendre la caisse' : 'Ouvrir la caisse') + '</button>' +
+      ? vHomeTiles(opened) +
         '<div style="font-size:18px;font-weight:700">' + esc(p.nom) + '</div>'
       : '<button class="btn btn-primary btn-big" data-a="goSetup">Configurer la tablette</button>' +
         '<div class="sub">Première utilisation : assignez cette tablette à son point de vente.</div>') +
@@ -2729,7 +2729,7 @@ function vShortcut() {
 function vCaisse() {
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
-  var html = '<div class="body"><div class="catalog"><div class="cats">' +
+  var html = '<div class="body"><div class="catalog"><div class="cats">' + (ENT_MODE && FEAT('entrees') ? '<button class="cat entx" data-a="entExit" title="Revenir à toutes les catégories">✕ Caisse des entrées</button>' : '') +
     CATS.map(function (c) { var cc = themeCatStyle(c.id); return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '"' + (cc ? ' style="' + (c.id === cat.id ? 'background:' + cc + ';border-color:' + cc + ';color:' + thInk(cc) : 'border-color:' + cc) + '"' : '') + '>' + esc(themeCatEmoji(c.id)) + esc(c.nom) + '</button>'; }).join('') +
     vShortcut() + '</div><div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article dans le catalogue. Ajoutez-les dans l\u2019app Admin (Gestion d\u2019événement › Catalogue), ou utilisez « + Article libre ».' + '</div>') +
@@ -3483,6 +3483,42 @@ function vFac() {
     (S.facMsg ? '<div class="result ko" style="display:block;font-size:16px">' + esc(S.facMsg) + '</div>' : '') +
     '<div class="actions">' + (cart && S.cartFac ? '<button class="btn btn-danger" data-a="facRemove">Retirer</button>' : '') + '<button class="btn" data-a="close">Retour</button><button class="btn btn-primary" data-a="facSave">Enregistrer</button></div></div></div>';
 }
+
+/* =============== v37 : caisse des entrées (accès depuis la page d'accueil) =============== */
+var ENT_MODE = false; // vrai : la caisse ne montre que les catégories « Entrées »
+function entCats() { return CATALOGUE && FEAT('entrees') ? CATALOGUE.categories.filter(function (k) { return k.entrees; }) : []; }
+function visibleCats() {
+  var l = CATALOGUE.categories.map(function (k) {
+    return Object.assign({}, k, { produits: k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }) });
+  }).filter(function (k) { return k.produits.length; });
+  if (ENT_MODE && FEAT('entrees')) { var e = l.filter(function (k) { return k.entrees; }); if (e.length) return e; }
+  return l;
+}
+/* Page d'accueil : une tuile par caisse (Caisse, et Entrées si la fonctionnalité est active), comme l'ancienne app soirée */
+function homeTile(act, ttl, sub, stat, cls) {
+  return '<button class="htile ' + cls + '" data-a="' + act + '"><b>' + esc(ttl) + '</b><span class="hs">' + esc(sub) + '</span><span class="hk">' + esc(stat) + '</span></button>';
+}
+function vHomeTiles(opened) {
+  var l = validSales(S.days[today()] || []), tot = l.reduce(function (a, v) { return a + (+v.total || 0); }, 0);
+  var h = homeTile('openPos', 'Caisse', opened ? 'Reprendre la caisse' : 'Ouvrir la caisse', l.length + ' vente' + (l.length > 1 ? 's' : '') + ' aujourd’hui · ' + money(tot), 'hcaisse');
+  var hint = '';
+  if (CATALOGUE && FEAT('entrees')) {
+    if (entCats().length) { var n = entreesToday(), pv = FEAT('preventes') ? pvToday() : 0; h += homeTile('openEnt', 'Entrées', 'Caisse des entrées', n + ' entrée' + (n > 1 ? 's' : '') + ' aujourd’hui' + (FEAT('preventes') ? ' · ' + pv + ' en prévente' : ''), 'hent'); }
+    else hint = '<div class="sub" style="max-width:520px;text-align:center">Entrées activées, mais aucune catégorie « Entrées » dans le catalogue : dans l’Admin, Gestion d’événement › Catalogue, cochez « Entrées » sur la catégorie des entrées puis publiez.</div>';
+  }
+  return '<div class="htiles">' + h + '</div>' + hint;
+}
+(function () {
+  var op = A.openPos;
+  A.openPos = function () { ENT_MODE = false; return op.apply(this, arguments); };
+  A.openEnt = function () {
+    op.apply(this, arguments); ENT_MODE = true;
+    var e = visibleCats(); if (e.length && !e.some(function (k) { return k.id === S.cat; })) S.cat = e[0].id;
+  };
+  A.entExit = function () { ENT_MODE = false; };
+  var gh = A.goHome;
+  A.goHome = function () { ENT_MODE = false; return gh.apply(this, arguments); };
+})();
 
 function render() {
   if (S.screen === 'pos') applyOffers();
