@@ -1,4 +1,4 @@
-/* caisse · caisse · v34 — code commun à tous les amis */
+/* caisse · caisse · v35 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -198,8 +198,7 @@ var FEATURES = [
     { id: 'commandes', nom: 'Gestion des commandes', desc: 'Commandes de clients (livraison ou retrait sur un stand), statuts, reste à payer, export (Admin).' },
     { id: 'commandesCaisse', nom: 'Retrait des commandes au stand', desc: 'Onglet Commandes sur la caisse : commandes à retirer à ce stand, encaissement du reste à payer, remise au client.', req: 'commandes' },
     { id: 'commandesStock', nom: 'Commandes retirées du stock', desc: 'Une commande en livraison est retirée du stand de stockage, une commande en retrait du stand choisi (dès son enregistrement).', req: 'commandes' },
-    { id: 'livraison', nom: 'Livraison à domicile', desc: 'Bouton Livraison sur la caisse avec nom, adresse et téléphone, ticket vendeur ; aussi après coup depuis l’Historique.' },
-    { id: 'gestionLivraisons', nom: 'Gestion des livraisons', desc: 'Liste des livraisons à faire, statut À livrer / Livrée, liste pour le livreur (Admin).', req: 'livraison' },
+    { id: 'livraison', nom: 'Livraison à domicile', desc: 'Bouton Livraison sur la caisse avec nom, adresse et téléphone, ticket vendeur ; aussi après coup depuis l’Historique ; onglet Livraisons de l’Admin (à livrer / livrée, liste pour le livreur).' },
     { id: 'facture', nom: 'Gestion des factures', desc: 'Bouton « À facturer » sur la caisse (payé ou non), encaissement plus tard ; onglet Factures de l’Admin (établie, payée par virement).' } ] },
   { id: 'paiement', nom: 'Paiement', items: [
     { id: 'bancontact', nom: 'Bancontact', desc: 'Sinon, paiement en cash uniquement.' },
@@ -211,25 +210,20 @@ var FEATURES = [
     { id: 'imprimante', nom: 'Impression du ticket', desc: 'Ticket, duplicata et aperçu (imprimante Epson Wi-Fi).' },
     { id: 'tiroir', nom: 'Tiroir-caisse', desc: 'Ouverture à l’encaissement, ouverture sans vente avec motif, journal.', req: 'imprimante' } ] },
   { id: 'caisse', nom: 'Caisse du jour', items: [
-    { id: 'fond', nom: 'Fond de caisse', desc: 'Demandé à l’ouverture ; onglet Caisse de l’Admin.' },
-    { id: 'mouvements', nom: 'Retraits et ajouts d’argent', desc: '', req: 'fond' },
-    { id: 'decompte', nom: 'Décompte final', desc: 'Au total ou en billets et pièces, avec l’écart.', req: 'fond' },
+    { id: 'fond', nom: 'Gestion de caisse', desc: 'Fond de caisse demandé à l’ouverture, retraits et ajouts d’argent, décompte final (au total ou en billets et pièces, avec l’écart) ; onglet Caisse de l’Admin.' },
     { id: 'apresMinuit', nom: 'Journée jusqu’à 6 h du matin', desc: 'Pour les soirées : les ventes entre minuit et 6 h comptent dans la journée de la veille (fichier des ventes, caisse du jour, bilan).', off: true } ] },
   { id: 'stock', nom: 'Stock', items: [
-    { id: 'stock', nom: 'Stock par stand', desc: 'Livraisons, transferts et restant par stand (Admin).' },
-    { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: '', req: 'stock' },
-    { id: 'reception', nom: 'Réception de stock sur la tablette', desc: 'Articles venus d’un autre stand.', req: 'stock' },
-    { id: 'restantTuiles', nom: 'Restant affiché sur les tuiles', desc: '', req: 'stock' } ] },
+    { id: 'stock', nom: 'Gestion du stock', desc: 'Onglet Stock de l’Admin. Choisissez le type de stock ci-dessous.' },
+    { id: 'stockTablette', nom: 'Stock du stand sur la tablette', desc: 'Stock général partagé par les stands seulement.', req: 'stock' },
+    { id: 'reception', nom: 'Réception de stock sur la tablette', desc: 'Articles venus d’un autre stand (stock général partagé par les stands).', req: 'stock' },
+    { id: 'restantTuiles', nom: 'Restant affiché sur les tuiles', desc: 'Stock général partagé par les stands seulement.', req: 'stock' } ] },
   { id: 'catalogue', nom: 'Catalogue', items: [
     { id: 'multiPdv', nom: 'Plusieurs points de vente', desc: 'Sinon, un seul point de vente, choisi d’office.' },
     { id: 'prefixe', nom: 'Préfixe de catégorie dans le libellé', desc: 'Ex. « Boissons Eau » sur le ticket.' } ] },
   { id: 'suivi', nom: 'Suivi des ventes', items: [
-    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' },
-    { id: 'historiqueAdmin', nom: 'Historique de vente (Admin)', desc: '' } ] },
+    { id: 'envoiAuto', nom: 'Envoi automatique des ventes', desc: 'Sinon, transfert par fichier exporté.' } ] },
   { id: 'entrees', nom: 'Entrées et préventes', items: [
-    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] },
-  { id: 'options', nom: 'Modules en option', items: [
-    { id: 'stockEvenement', nom: 'Comptage du stock d’événement', desc: 'Stock de départ, livraisons et restant compté chaque jour, alerte de stock bas.', off: true } ] }
+    { id: 'preventes', nom: 'Préventes (QR codes)', desc: 'Bouton « Scanner une prévente » dans les catégories d’entrées ; format des QR et liste des billets vendus dans Gestion d’événement › Préventes.', off: true } ] }
 ];
 /* Fonctionnalités de la Caisse Soirée (app de type soirée) */
 /* v34 : plus d'écran Soirée (ses fonctionnalités sont celles de la Caisse) */
@@ -247,8 +241,15 @@ function featProfiles() { var c = featCfg(); return c.profilsActifs && Array.isA
 function profilChoix() { try { return JSON.parse(localStorage.getItem(PROF_KEY)) || null; } catch (e) { return null; } }
 function featProfileCur() { if (APP_ID === 'admin') return null; var ch = profilChoix(); if (!ch || ch.id === 'defaut') return null; return featProfiles().filter(function (p) { return p.id === ch.id; })[0] || null; }
 function profilNom() { var p = featProfileCur(); return p ? p.nom : 'Par défaut'; }
-function featOwnIn(f, id) { var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
+/* v35 : fonctionnalités regroupées (anciens identifiants gardés dans le code) ; stock : un seul interrupteur + type (stands / comptage) */
+var FEAT_ALIAS = { mouvements: 'fond', decompte: 'fond', gestionLivraisons: 'livraison' }, FEAT_TOUJOURS = { historiqueAdmin: 1 };
+function stockOwn(f) { return featOwnIn(f, 'stock') || (f && f.stockEvenement === true); }
+function stockMode(f) { var m = featCfg().stockMode; if (m === 'stands' || m === 'comptage') return m; return f && f.stockEvenement === true && f.stock === false ? 'comptage' : 'stands'; }
+function featOwnIn(f, id) { id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true; var d = FEAT_DEF[id]; if (f && f[id] != null) return !!f[id]; return !(d && d.off); }
 function featOn(f, id) {
+  id = FEAT_ALIAS[id] || id; if (FEAT_TOUJOURS[id]) return true;
+  if (id === 'stock') return stockOwn(f) && stockMode(f) === 'stands';
+  if (id === 'stockEvenement') return stockOwn(f) && stockMode(f) === 'comptage';
   var d = FEAT_DEF[id]; if (!featOwnIn(f, id)) return false;
   if (d && d.req && !featOn(f, d.req)) return false;
   if (id === 'raccourci' && !featCfg().raccourciId) return false;
@@ -265,11 +266,11 @@ function featFull(f) { var o = {}; Object.keys(FEAT_DEF).forEach(function (id) {
 /* Contenu de config.json : toutes les fonctionnalités, valeur explicite */
 function featFile(c, version) {
   var f = {}, d0 = FEAT_DEF; Object.keys(c.f || {}).forEach(function (id) { f[id] = !!c.f[id]; }); /* garde aussi les fonctionnalités de l'autre écran */ Object.keys(d0).forEach(function (id) { f[id] = c.f && c.f[id] != null ? !!c.f[id] : !d0[id].off; });
-  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
+  return { format: CONFIG_FMT, formatVersion: 1, version: version, majLe: new Date().toISOString(), fonctionnalites: f, modeBar: ['argent', 'cases', 'jetons'].indexOf(c.modeBar) >= 0 ? c.modeBar : modeBar(), ecran: 'caisse', converti: c.converti || '', raccourciId: c.raccourciId || '', preventes: c.preventes || null, stockMode: c.stockMode || '', remiseCodeSha: c.remiseCodeSha || '', remiseCodeLe: c.remiseCodeLe || '',
     profilsActifs: !!c.profilsActifs, profils: (c.profils || []).map(function (p) { return { id: p.id, nom: p.nom, f: featFull(p.f), mdpSha: p.mdpSha || '' }; }) };
 }
 /* config.json lu (caisses) → copie locale du réglage */
-function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
+function featFromFile(j) { if (j && j.modeBar) modeSet(j.modeBar); if (j && j.ecran) ecranSet(j.ecran); else if (j && j.modeBar === 'argent') ecranSet('caisse'); return { preventes: j.preventes || null, stockMode: j.stockMode || '', ecran: j.ecran || '', modeBar: j.modeBar || '', f: j.fonctionnalites || {}, raccourciId: j.raccourciId || '', remiseCodeSha: j.remiseCodeSha || '', remiseCodeLe: j.remiseCodeLe || '', profilsActifs: !!j.profilsActifs, profils: Array.isArray(j.profils) ? j.profils : [], version: +j.version, majLe: j.majLe }; }
 /* Caisse Soirée : relire config.json (la Caisse a son propre cfgCheck) */
 function featFetch(onChange) {
   if (navigator.onLine === false) return;
@@ -558,7 +559,7 @@ function pvParseList(txt, cfg) {
   return { billets: out, n: Object.keys(out).length };
 }
 
-var APP_VERSION = 'v34'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v35'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
