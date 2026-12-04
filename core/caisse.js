@@ -1,4 +1,4 @@
-/* caisse · caisse · v44 — code commun à tous les amis */
+/* caisse · caisse · v45 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -577,7 +577,7 @@ function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0
 /* v44 : article suivi dans le stock ? (p.stock : réglé dans le catalogue ; par défaut oui pour les articles, non pour les entrées) */
 function stockSuivi(k, p) { return k && k.entrees === true ? p.stock === true : p.stock !== false; }
 
-var APP_VERSION = 'v44'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v45'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -3440,6 +3440,7 @@ function visibleCats() {
     return Object.assign({}, k, { produits: k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }) });
   }).filter(function (k) { return k.produits.length; });
   if (ENT_MODE && FEAT('entrees')) { var e = l.filter(function (k) { return k.entrees; }); if (e.length) return [{ id: '_ent', nom: 'Entrées', entrees: true, prefixe: false, produits: e.reduce(function (a, k) { return a.concat(k.produits); }, []) }]; } // v39 : une seule grille, sans boutons de catégories
+  if (FEAT('entrees')) l = l.filter(function (k) { return !k.entrees; }); // v45 : les entrées ne sont que dans la caisse des entrées
   return l;
 }
 /* Page d'accueil : une tuile par caisse (Caisse, et Entrées si la fonctionnalité est active), comme l'ancienne app soirée */
