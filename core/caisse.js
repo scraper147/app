@@ -1,4 +1,4 @@
-/* caisse · caisse · v38 — code commun à tous les amis */
+/* caisse · caisse · v39 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -587,7 +587,7 @@ function ofPrice(o, prix) { var r = ofRemise(o), p = +prix || 0; p = r.type === 
 function ofGratuit(o) { var r = ofRemise(o); return r.type === 'pourcent' && r.valeur >= 100; }
 function ofRemTxt(o) { var r = ofRemise(o); return ofGratuit(o) ? 'offert' : r.type === 'euro' ? '−' + String(r.valeur.toFixed(2)).replace('.', ',') + ' €' : '−' + String(r.valeur).replace('.', ',') + ' %'; }
 
-var APP_VERSION = 'v38'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v39'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2729,7 +2729,7 @@ function vShortcut() {
 function vCaisse() {
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
-  var html = '<div class="body"><div class="catalog"><div class="cats">' + (ENT_MODE && FEAT('entrees') ? '<button class="cat entx" data-a="entExit" title="Revenir à toutes les catégories">✕ Caisse des entrées</button>' : '') +
+  var html = '<div class="body"><div class="catalog">' + (ENT_MODE && FEAT('entrees') ? vEntCounters() + '<div class="cats" style="display:none">' : '<div class="cats">') +
     CATS.map(function (c) { var cc = themeCatStyle(c.id); return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '"' + (cc ? ' style="' + (c.id === cat.id ? 'background:' + cc + ';border-color:' + cc + ';color:' + thInk(cc) : 'border-color:' + cc) + '"' : '') + '>' + esc(themeCatEmoji(c.id)) + esc(c.nom) + '</button>'; }).join('') +
     vShortcut() + '</div><div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article dans le catalogue. Ajoutez-les dans l\u2019app Admin (Gestion d\u2019événement › Catalogue), ou utilisez « + Article libre ».' + '</div>') +
@@ -3491,7 +3491,7 @@ function visibleCats() {
   var l = CATALOGUE.categories.map(function (k) {
     return Object.assign({}, k, { produits: k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }) });
   }).filter(function (k) { return k.produits.length; });
-  if (ENT_MODE && FEAT('entrees')) { var e = l.filter(function (k) { return k.entrees; }); if (e.length) return e; }
+  if (ENT_MODE && FEAT('entrees')) { var e = l.filter(function (k) { return k.entrees; }); if (e.length) return [{ id: '_ent', nom: 'Entrées', entrees: true, prefixe: false, produits: e.reduce(function (a, k) { return a.concat(k.produits); }, []) }]; } // v39 : une seule grille, sans boutons de catégories
   return l;
 }
 /* Page d'accueil : une tuile par caisse (Caisse, et Entrées si la fonctionnalité est active), comme l'ancienne app soirée */
@@ -3519,6 +3519,23 @@ function vHomeTiles(opened) {
   var gh = A.goHome;
   A.goHome = function () { ENT_MODE = false; return gh.apply(this, arguments); };
 })();
+
+/* v39 : compteurs de la caisse des entrées (comme l'ancienne app soirée) */
+function entStats() {
+  var r = { tot: 0, pay: 0, pv: 0, tab: 0 };
+  validSales(S.days[today()] || []).forEach(function (v) { (v.lignes || []).forEach(function (l) {
+    var q = +l.quantite || 0;
+    if (l.produitId === '_prevente') { r.pv += q; r.tot += q; }
+    else if (l.entree === 'personne') { r.tot += q; if ((+l.prixUnitaire || 0) > 0) r.pay += q; }
+    else if (l.entree === 'table') r.tab += q;
+  }); });
+  return r;
+}
+function vEntCounters() {
+  var r = entStats();
+  function k(lab, n) { return '<div class="entk"><span>' + lab + '</span><b>' + n + '</b></div>'; }
+  return '<div class="entks">' + k('Entrées ce soir', r.tot) + k('Payantes', r.pay) + (FEAT('preventes') ? k('Préventes QR', r.pv) : '') + k('Tables VIP', r.tab) + '</div>';
+}
 
 function render() {
   if (S.screen === 'pos') applyOffers();
