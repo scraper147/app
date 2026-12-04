@@ -1,6 +1,6 @@
 /* Service worker commun, importé par <ami>/<app>/sw.js (importScripts) : une mise à jour de ce fichier
    met à jour toutes les tablettes. Réseau d'abord (3 s), sinon cache. Préfixe propre à l'ami et à l'app. */
-var CAISSE_VERSION = '45';
+var CAISSE_VERSION = '46';
 var parts = self.location.pathname.split('/'), FOLDER = parts[parts.length - 2], APPN = self.CAISSE_KIND || FOLDER, CORE = self.CAISSE_CORE || '../../core/'; // v24 : CAISSE_KIND (caisse, soiree, admin) et CAISSE_CORE posés par <client>/<app>/sw.js
 var BASE = parts.slice(0, -2).join('/').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 var PREFIX = 'caisse-' + BASE + '-' + FOLDER + '-', CACHE = PREFIX + 'v' + CAISSE_VERSION;

@@ -1,4 +1,4 @@
-/* caisse · admin · v45 — code commun à tous les amis */
+/* caisse · admin · v46 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -3228,7 +3228,7 @@ function ofCounts() {
   Object.keys(best).forEach(function (k) { var o = best[k].offres || {}; Object.keys(o).forEach(function (id) { res[id] = (res[id] || 0) + o[id]; }); });
   return res;
 }
-function ofProducts() { var out = []; if (OF.cat) OF.cat.categories.forEach(function (k) { k.produits.forEach(function (p) { if (!isLivProduct(p)) out.push({ id: p.id, libelle: (k.prefixe === false ? '' : k.nom + ' ') + p.libelle, prix: +p.prix || 0 }); }); }); return out; }
+function ofProducts() { var out = []; if (OF.cat) OF.cat.categories.forEach(function (k) { if (k.entrees === true) return; k.produits.forEach(function (p) { if (!isLivProduct(p)) out.push({ id: p.id, libelle: (k.prefixe === false ? '' : k.nom + ' ') + p.libelle, prix: +p.prix || 0 }); }); }); return out; }
 function ofProdName(id) { var p = ofProducts().filter(function (x) { return x.id === id; })[0]; return p ? p.libelle : id; }
 function renderSapOffres() {
   var el = document.getElementById('mod');
@@ -3617,8 +3617,8 @@ function renderCatalogue() {
       : '<button class="pick" data-a="go" data-v="parametres">Déverrouiller la publication</button>') + '</div></div></div>';
   if (!CAT.data) { el.innerHTML = band + '<main><section><p class="empty">Chargement du catalogue…</p></section></main>' + vToast(); return; }
   el.innerHTML = band + '<main>' + '<div class="alerts" id="catAlerts">' + vCatAlerts(errs) + '</div>' + vPublishPanel() + (ENTV() ? vEntreesEd() + (dirty() ? '<div class="addcat"><button class="btn" data-c="askRevert">Annuler toutes les modifications</button></div>' : '') : vModeBar() + (isSoiree(CAT.data) ? vSoireeTop() : vBarSettings(CAT.data) + vPdv()) +
-    (FEAT('entrees') && CAT.data.categories.some(function (k) { return k.entrees === true; }) ? '<p class="hint">Les entrées (types et prix) se règlent dans Gestion d’événement › Entrées.</p>' : '') +
-    CAT.data.categories.map(function (k, ci) { return FEAT('entrees') && k.entrees === true ? '' : vCategory(k, ci); }).join('') +
+    (CAT.data.categories.some(function (k) { return k.entrees === true; }) ? '<p class="hint">' + (FEAT('entrees') ? 'Les entrées (types et prix) se règlent dans Gestion d’événement › Entrées.' : 'Les entrées sont désactivées (Paramètres › Fonctionnalités) : leurs types ne sont pas vendus.') + '</p>' : '') +
+    CAT.data.categories.map(function (k, ci) { return k.entrees === true ? '' : vCategory(k, ci); }).join('') +
     '<div class="addcat"><button class="btn" data-c="catAdd">+ Ajouter une catégorie</button>' + (dirty() ? '<button class="btn" data-c="askRevert">Annuler toutes les modifications</button>' : '') + '</div>') +
     (CAT.confirm && CAT.confirm.type === 'revert' ? '<div class="alerts"><div class="alert confirm">Revenir au catalogue ' + (CAT.base ? 'en ligne (version ' + CAT.base.version + ')' : 'd’exemple') + ' et perdre les modifications ? <span class="cbtns"><button class="btn danger" data-c="revert">Tout annuler</button><button class="btn" data-c="cancel">Garder mes modifications</button></span></div></div>' : '') +
     '</main>' + vToast();
@@ -4097,7 +4097,7 @@ function vJourDebut(cfg) {
 }
 document.addEventListener('change', function (e) { if (e.target && e.target.id === 'featJour') { var c = featCfg(); c.jourDebut = +e.target.value; featChanged(c); render(); } });
 /* ---------- Offres ---------- */
-function ofCats() { return OF.cat ? OF.cat.categories.filter(function (k) { return k.actif !== false && (k.produits || []).some(function (p) { return !isLivProduct(p); }); }).map(function (k) { return { id: k.id, nom: k.nom }; }) : []; }
+function ofCats() { return OF.cat ? OF.cat.categories.filter(function (k) { return k.actif !== false && k.entrees !== true && (k.produits || []).some(function (p) { return !isLivProduct(p); }); }).map(function (k) { return { id: k.id, nom: k.nom }; }) : []; }
 function ofCatName(id) { var k = ofCats().filter(function (x) { return x.id === id; })[0]; return k ? k.nom : id; }
 function ofCibleTxt(o) {
   return (o.categorieId ? 'Catégorie : ' + esc(ofCatName(o.categorieId)) : 'Article : ' + esc(ofProdName(o.produitId))) + ' · <strong>' + (ofGratuit(o) ? 'offert' : 'remise ' + esc(ofRemTxt(o))) + '</strong>';
@@ -4680,7 +4680,7 @@ function featCount() { var n = 0, on = 0; FEATURES.forEach(function (g) { g.item
 function vFeatures() {
   var cfg = featCfg(), prods = [];
   /* catalogue publié : dépôt GitHub de l'app (chargé à la demande, comme pour l'Apparence) */
-  thLoadCats(); thCatList().forEach(function (k) { (k.produits || []).forEach(function (p) { if (k.actif !== false && p.actif !== false) prods.push({ id: p.id, t: k.nom + ' · ' + p.libelle }); }); });
+  thLoadCats(); thCatList().forEach(function (k) { (k.produits || []).forEach(function (p) { if (k.actif !== false && k.entrees !== true && p.actif !== false) prods.push({ id: p.id, t: k.nom + ' · ' + p.libelle }); }); });
   return '<section><h3>Fonctionnalités</h3><p class="lead">Choisissez ce que la caisse et l’Admin proposent. Chaque changement est <strong>publié</strong> dans le fichier de réglage <span class="mono">config.json</span>, à côté du catalogue : toutes les caisses le lisent à l’ouverture, toutes les 30 secondes, au retour sur l’app et via ⋮ › Vérifier le catalogue. Une option grisée dépend d’une autre, qui est coupée.</p>' +
     (featProfiles().length ? '<p class="hint">Ce réglage est celui du profil <strong>« Par défaut »</strong>. Les autres profils se règlent dans Paramètres › Profils.</p>' : '') + '<p class="hint">' + featPubStatus() + '</p><p class="hint">' + featCount() + ' · <button class="btn sm" data-p="featAll">Tout activer</button> <button class="btn sm" data-p="featDefault">Réglages par défaut</button></p>' +
     '<div class="featgrid">' + FEATURES.map(function (g) {
