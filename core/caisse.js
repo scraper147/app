@@ -1,4 +1,4 @@
-/* caisse · caisse · v46 — code commun à tous les amis */
+/* caisse · caisse · v47 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -577,7 +577,7 @@ function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0
 /* v44 : article suivi dans le stock ? (p.stock : réglé dans le catalogue ; par défaut oui pour les articles, non pour les entrées) */
 function stockSuivi(k, p) { return k && k.entrees === true ? p.stock === true : p.stock !== false; }
 
-var APP_VERSION = 'v46'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v47'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2693,7 +2693,7 @@ function vShortcut() {
 function vCaisse() {
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
-  var html = '<div class="body"><div class="catalog">' + (ENT_MODE && FEAT('entrees') ? vEntCounters() + '<div class="cats" style="display:none">' : '<div class="cats">') +
+  var html = '<div class="body"><div class="catalog">' + (vueCounters() ? vueCounters() + '<div class="cats" style="display:none">' : '<div class="cats">') +
     CATS.map(function (c) { var cc = themeCatStyle(c.id); return '<button class="cat' + (c.id === cat.id ? ' on' : '') + '" data-a="cat" data-v="' + c.id + '"' + (cc ? ' style="' + (c.id === cat.id ? 'background:' + cc + ';border-color:' + cc + ';color:' + thInk(cc) : 'border-color:' + cc) + '"' : '') + '>' + esc(themeCatEmoji(c.id)) + esc(c.nom) + '</button>'; }).join('') +
     vShortcut() + '</div><div class="products">' +
     (CATS.length ? '' : '<div class="emptycat">Aucun article dans le catalogue. Ajoutez-les dans l\u2019app Admin (Gestion d\u2019événement › Catalogue), ou utilisez « + Article libre ».' + '</div>') +
@@ -3434,11 +3434,14 @@ function vFac() {
 
 /* =============== v37 : caisse des entrées (accès depuis la page d'accueil) =============== */
 var ENT_MODE = false; // vrai : la caisse ne montre que les catégories « Entrées »
+var BAR_VUE = false; // v47 : vrai : la caisse ne vend que les cartes à cases ou les jetons
 function entCats() { return CATALOGUE && FEAT('entrees') ? CATALOGUE.categories.filter(function (k) { return k.entrees; }) : []; }
 function visibleCats() {
   var l = CATALOGUE.categories.map(function (k) {
     return Object.assign({}, k, { produits: k.produits.filter(function (p) { return !isDeliveryLabel(p.libelle); }) });
   }).filter(function (k) { return k.produits.length; });
+  if (BAR_VUE && BAR().mode !== 'argent') { var b = l.filter(function (k) { return k.auto; }); if (b.length) return b; } // v47 : vue Cartes / Jetons
+  l = l.filter(function (k) { return !k.auto; }); // les cartes et jetons ne se vendent que dans leur tuile
   if (ENT_MODE && FEAT('entrees')) { var e = l.filter(function (k) { return k.entrees; }); if (e.length) return [{ id: '_ent', nom: 'Entrées', entrees: true, prefixe: false, produits: e.reduce(function (a, k) { return a.concat(k.produits); }, []) }]; } // v39 : une seule grille, sans boutons de catégories
   l = l.filter(function (k) { return !k.entrees; }); // v45/v46 : les entrées ne sont vendues que dans la caisse des entrées (tuile Entrées)
   return l;
@@ -3455,18 +3458,20 @@ function vHomeTiles(opened) {
     if (entCats().length) { var n = entreesToday(), pv = FEAT('preventes') ? pvToday() : 0; h += homeTile('openEnt', 'Entrées', 'Caisse des entrées', n + ' entrée' + (n > 1 ? 's' : '') + ' aujourd’hui' + (FEAT('preventes') ? ' · ' + pv + ' en prévente' : ''), 'hent'); }
     else hint = '<div class="sub" style="max-width:520px;text-align:center">Entrées activées, mais aucun type d\u2019entrée publié : ajoutez-les dans l\u2019Admin, Gestion d\u2019événement › Entrées, puis publiez.</div>';
   }
+  if (CATALOGUE && BAR().mode !== 'argent') { var bs = barStats(), cm = BAR().mode === 'cases'; h += homeTile('openBar', cm ? 'Cartes' : 'Jetons', cm ? 'Vente des cartes à cases' : 'Vente des jetons', cm ? bs.cartes + ' carte' + (bs.cartes > 1 ? 's' : '') + ' · ' + bs.vendus + ' case' + (bs.vendus > 1 ? 's' : '') + ' aujourd\u2019hui' : bs.vendus + ' jeton' + (bs.vendus > 1 ? 's' : '') + ' vendu' + (bs.vendus > 1 ? 's' : '') + ' aujourd\u2019hui', 'hbar'); }
   return '<div class="htiles">' + h + '</div>' + hint;
 }
 (function () {
   var op = A.openPos;
-  A.openPos = function () { ENT_MODE = false; return op.apply(this, arguments); };
+  A.openPos = function () { ENT_MODE = false; BAR_VUE = false; return op.apply(this, arguments); };
+  A.openBar = function () { op.apply(this, arguments); ENT_MODE = false; BAR_VUE = true; S.cat = '_bar'; };
   A.openEnt = function () {
-    op.apply(this, arguments); ENT_MODE = true;
+    op.apply(this, arguments); ENT_MODE = true; BAR_VUE = false;
     var e = visibleCats(); if (e.length && !e.some(function (k) { return k.id === S.cat; })) S.cat = e[0].id;
   };
   A.entExit = function () { ENT_MODE = false; };
   var gh = A.goHome;
-  A.goHome = function () { ENT_MODE = false; return gh.apply(this, arguments); };
+  A.goHome = function () { ENT_MODE = false; BAR_VUE = false; return gh.apply(this, arguments); };
 })();
 
 /* v39 : compteurs de la caisse des entrées (comme l'ancienne app soirée) */
@@ -3485,6 +3490,23 @@ function vEntCounters() {
   function k(lab, n) { return '<div class="entk"><span>' + lab + '</span><b>' + n + '</b></div>'; }
   return '<div class="entks">' + k('Entrées ce soir', r.tot) + k('Payantes', r.pay) + (FEAT('preventes') ? k('Préventes QR', r.pv) : '') + k('Tables VIP', r.tab) + '</div>';
 }
+
+/* v47 : compteurs de la vente des cartes à cases ou des jetons */
+function barStats() {
+  var r = { cartes: 0, vendus: 0, recus: 0 };
+  function n(x) { return typeof x === 'number' ? x : x && typeof x === 'object' ? Object.keys(x).reduce(function (a, k) { return a + (+x[k] || 0); }, 0) : 0; }
+  validSales(S.days[today()] || []).forEach(function (v) {
+    (v.lignes || []).forEach(function (l) { if (l.produitId === '_carte') r.cartes += +l.quantite || 0; });
+    r.vendus += n(v.casesVendues) + n(v.jetonsVendus); r.recus += n(v.totalCases) + n(v.totalJetons);
+  });
+  return r;
+}
+function vBarCounters() {
+  var r = barStats(), cm = BAR().mode === 'cases';
+  function k(lab, x) { return '<div class="entk"><span>' + lab + '</span><b>' + x + '</b></div>'; }
+  return '<div class="entks">' + (cm ? k('Cartes vendues', r.cartes) + k('Cases vendues', r.vendus) + k('Cases barrées', r.recus) : k('Jetons vendus', r.vendus) + k('Jetons reçus au bar', r.recus)) + '</div>';
+}
+function vueCounters() { return ENT_MODE && FEAT('entrees') ? vEntCounters() : BAR_VUE && BAR().mode !== 'argent' ? vBarCounters() : ''; }
 
 /* =============== Livraison (v43) : bouton Livraison même sans article « Livraison » dans le catalogue =============== */
 /* Article du catalogue nommé « Livraison » ou « Frais de livraison » s'il existe ; sinon article interne, au prix réglé dans l'Admin (config.livraisonPrix). */
