@@ -1,4 +1,4 @@
-/* caisse · caisse · v47 — code commun à tous les amis */
+/* caisse · caisse · v48 — code commun à tous les amis */
 document.body.insertAdjacentHTML("afterbegin", "\n<div id=\"app\"></div>\n");
 /* qrcode-generator 1.4.4 (Kazuhiko Arase, licence MIT) : uniquement pour l'aperçu du QR code (l'imprimante dessine le sien) */
 // Copyright (c) 2009 Kazuhiko Arase
@@ -577,7 +577,7 @@ function livPrix(c) { c = c || featCfg(); var v = +c.livraisonPrix; return v > 0
 /* v44 : article suivi dans le stock ? (p.stock : réglé dans le catalogue ; par défaut oui pour les articles, non pour les entrées) */
 function stockSuivi(k, p) { return k && k.entrees === true ? p.stock === true : p.stock !== false; }
 
-var APP_VERSION = 'v47'; // à monter en même temps que le cache de sw.js
+var APP_VERSION = 'v48'; // à monter en même temps que le cache de sw.js
 var STORE_KEY = KP + 'caisse'; // propre à chaque caisse (même compte GitHub = même mémoire navigateur)
 (function () {
 'use strict';
@@ -2691,6 +2691,7 @@ function vShortcut() {
   return '<button class="free short" data-a="add" data-v="' + esc(p.id) + '">' + PLUS + '<span>' + esc(p.libelle) + '</span>' + (on ? '<span class="ofrs">' + esc(ofGratuit(o) ? 'offerte' : ofRemTxt(o)) + '</span>' : '') + '</button>';
 }
 function vCaisse() {
+  if (BAR_VUE && BAR().mode === 'cases') return vTkCases(); // v48
   var CATS = visibleCats();
   var cat = CATS.filter(function (c) { return c.id === S.cat; })[0] || CATS[0] || { nom: '', produits: [] };
   var html = '<div class="body"><div class="catalog">' + (vueCounters() ? vueCounters() + '<div class="cats" style="display:none">' : '<div class="cats">') +
@@ -3519,6 +3520,64 @@ function deliveryProduct() {
   LIV_INTERNE.p.prix = livPrix();
   return LIV_INTERNE;
 }
+
+/* =============== Vente des cartes à cases (v48) : même écran que la partie Tickets de l'ancienne app soirée =============== */
+/* Travaille directement sur le panier : lignes « _carte » (cartes complètes) et « _case » (cases seules) ; l'encaissement reste celui de la caisse. */
+var TKV = { mode: 'cases', val: '', budget: null };
+function tkvCases() { var b = BAR(), n = 0; S.cart.forEach(function (l) { if (l.produitId === '_carte') n += l.qty * b.casesParCarte; else if (l.produitId === '_case') n += l.qty; }); return n; }
+function tkvSet(n, budget) {
+  var b = BAR(), cpc = b.casesParCarte; n = Math.max(0, Math.min(9999, n | 0));
+  S.cart = S.cart.filter(function (l) { return l.produitId !== '_carte' && l.produitId !== '_case'; });
+  var c = Math.floor(n / cpc), r = n % cpc;
+  if (c) { A.add('_carte'); S.cart[S.cart.length - 1].qty = c; }
+  if (r) { A.add('_case'); S.cart[S.cart.length - 1].qty = r; }
+  TKV.budget = budget == null ? null : budget;
+}
+function tkvText(n) { var cpc = BAR().casesParCarte, c = Math.floor(n / cpc), r = n % cpc; if (!n) return 'aucune case'; return (c ? c + ' carte' + (c > 1 ? 's' : '') : '') + (c && r ? ' + ' : '') + (r ? r + ' case' + (r > 1 ? 's' : '') : ''); }
+function tvPl(n, a, b) { return n + ' ' + (n > 1 ? (b || a + 's') : a); }
+function vTkCases() {
+  var b = BAR(), n = tkvCases(), cpc = b.casesParCarte, pc = b.prixCase, cartes = Math.floor(n / cpc), reste = n % cpc, tot = r2(n * pc);
+  var autres = S.cart.filter(function (l) { return l.produitId !== '_carte' && l.produitId !== '_case'; }).length;
+  var grid = '<div class="tv-card" style="grid-template-columns:repeat(' + Math.ceil(cpc / 2) + ',1fr)">', shown = n && reste === 0 ? cpc : reste;
+  for (var i = 0; i < cpc; i++) grid += '<i class="' + (i < shown ? 'on' : '') + '"></i>';
+  grid += '</div>';
+  var more = cartes ? (reste ? tvPl(cartes, 'carte complète', 'cartes complètes') + ' + la carte ci-dessus' : (cartes > 1 ? tvPl(cartes, 'carte complète', 'cartes complètes') : '1 carte complète')) : (n ? 'carte entamée' : 'carte de ' + cpc + ' cases à ' + money(pc) + ' la case');
+  var kv = parseInt(TKV.val, 10) || 0, prev;
+  if (TKV.mode === 'cases') prev = kv ? tvPl(kv, 'case') + ' = <strong>' + money(kv * pc) + '</strong>' : 'Nombre de cases demandé';
+  else prev = kv ? 'Max <strong>' + tvPl(Math.floor(kv / pc), 'case') + '</strong> = ' + money(Math.floor(kv / pc) * pc) + (kv % pc ? ' · reste ' + money(r2(kv - Math.floor(kv / pc) * pc)) : '') : 'Budget du client en €';
+  var budgetInfo = TKV.budget != null && n ? '<div class="tv-hint">Budget ' + money(TKV.budget) + ' → <strong>' + tvPl(n, 'case') + '</strong> pour ' + money(tot) +
+    (TKV.budget - tot > 0.004 ? ' · il reste ' + money(r2(TKV.budget - tot)) + ' (moins d’une case)' : ' · budget utilisé entièrement') + '</div>' : '';
+  return '<div class="tv"><div class="tv-grid">' +
+    '<div class="tv-panel"><div class="tv-row"><h3>Vente en cours</h3><button class="small btn-danger" data-a="tkvClear"' + (n ? '' : ' disabled') + '>Remettre à zéro</button></div>' +
+      '<div class="tv-big"><span class="n">' + n + '</span><span class="l">' + (n > 1 ? 'cases' : 'case') + '</span><span class="s">' + tkvText(n) + '</span>' +
+        '<div style="height:8px"></div>' + grid + '<span class="tv-more">' + more + '</span><span class="e">' + money(tot) + '</span></div>' + budgetInfo +
+      '<div class="tv-btns">' +
+        '<button class="plus" data-a="tkvAdd" data-v="' + cpc + '">+ 1 carte<small>' + cpc + ' cases · ' + money(cpc * pc) + '</small></button>' +
+        '<button class="plus" data-a="tkvAdd" data-v="1">+ 1 case<small>' + money(pc) + '</small></button>' +
+        '<button data-a="tkvAdd" data-v="-' + cpc + '"' + (n >= cpc ? '' : ' disabled') + '>− 1 carte<small>−' + cpc + ' cases</small></button>' +
+        '<button data-a="tkvAdd" data-v="-1"' + (n ? '' : ' disabled') + '>− 1 case<small>−' + money(pc) + '</small></button>' +
+      '</div>' +
+      (autres ? '<div class="tv-hint">Le panier contient aussi ' + tvPl(autres, 'autre article') + ' (caisse simple), encaissé' + (autres > 1 ? 's' : '') + ' avec les cases.</div>' : '') +
+      '<button class="tv-pay" data-a="openPay"' + (S.cart.length ? '' : ' disabled') + '>Encaisser ' + (S.cart.length ? money(total()) : '') + '</button>' +
+    '</div>' +
+    '<div class="tv-panel"><h3>Le client demande…</h3>' +
+      '<div class="tv-seg"><button class="' + (TKV.mode === 'cases' ? 'on' : '') + '" data-a="tkvMode" data-v="cases">Un nombre de cases</button><button class="' + (TKV.mode === 'budget' ? 'on' : '') + '" data-a="tkvMode" data-v="budget">Un budget (€)</button></div>' +
+      '<div class="tv-disp"><b>' + (TKV.val || '0') + (TKV.mode === 'budget' ? ' €' : '') + '</b><span>' + prev + '</span></div>' +
+      '<div class="tv-kp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (d) { return '<button data-a="tkvKp" data-v="' + d + '">' + d + '</button>'; }).join('') +
+        '<button data-a="tkvBack" aria-label="Effacer un chiffre">⌫</button><button data-a="tkvKp" data-v="0">0</button>' +
+        '<button class="ok" data-a="tkvApply"' + (kv ? '' : ' disabled') + '>OK</button></div>' +
+      '<div class="sub" style="font-weight:700">Budgets rapides</div>' +
+      '<div class="tv-quick">' + [10, 20, 30, 50, 100].map(function (x) { return '<button data-a="tkvBudget" data-v="' + x + '">' + x + ' €</button>'; }).join('') + '</div>' +
+      '<div class="sub">« OK » remplace la vente en cours. Avec un budget, l’app calcule le maximum de cases possible (' + money(pc) + ' la case).</div>' +
+    '</div></div></div>';
+}
+A.tkvAdd = function (v) { tkvSet(tkvCases() + (+v)); };
+A.tkvClear = function () { tkvSet(0); TKV.val = ''; };
+A.tkvMode = function (m) { TKV.mode = m === 'budget' ? 'budget' : 'cases'; TKV.val = ''; };
+A.tkvKp = function (d) { if (TKV.val.length < 5) TKV.val = (TKV.val === '0' ? '' : TKV.val) + d; };
+A.tkvBack = function () { TKV.val = TKV.val.slice(0, -1); };
+A.tkvApply = function () { var v = parseInt(TKV.val, 10) || 0; if (!v) return; if (TKV.mode === 'cases') tkvSet(v); else tkvSet(Math.floor(v / BAR().prixCase + 1e-9), v); TKV.val = ''; };
+A.tkvBudget = function (v) { v = +v; tkvSet(Math.floor(v / BAR().prixCase + 1e-9), v); TKV.mode = 'budget'; TKV.val = ''; };
 
 function render() {
   if (S.screen === 'pos') applyOffers();
